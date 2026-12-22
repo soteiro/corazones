@@ -25,3 +25,4 @@
 - **Nunca** uses librerías externas para componentes simples si puedes usar Tailwind.
 - Los mensajes de commit deben seguir el estándar `Conventional Commits`.
 - **Siempre** los commits en ingles.
+- Flujo de ramas: mantener únicamente las ramas `main` (producción) y `qa` (trabajo y pruebas); integrar cambios en `qa` antes de pasarlos a `main`.
