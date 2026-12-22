@@ -2,17 +2,21 @@
 import AdminLayout from '../../layouts/AdminLayout.astro';
 import Field from '../../components/admin/Field.astro';
 import FormStatus from '../../components/admin/FormStatus.astro';
-import { heading, help, primary } from '../../components/admin/ui';
+import { card, heading, help, primary } from '../../components/admin/ui';
 const user = Astro.locals.usuario!;
 ---
 <AdminLayout title="Mi cuenta" description={`${user.nombre} · ${user.email}`}>
-  <section class="max-w-lg" aria-labelledby="clave"><h2 id="clave" class={heading}>Cambiar contraseña</h2>
-    <p class:list={['mt-3', help]}>Usa al menos 12 caracteres. Al guardar se cerrarán tus otras sesiones.</p>
-    <form method="post" action="/api/auth/password" data-api="/api/auth/password" data-success="Contraseña actualizada. Tus otras sesiones se cerraron." data-reset class="mt-6 space-y-6">
+  <section class:list={[card, 'max-w-lg']} aria-labelledby="clave">
+    <h2 id="clave" class:list={[heading, 'pb-4 border-b border-marron/15']}>Cambiar contraseña</h2>
+    <p class:list={['mt-4', help]}>Usa al menos 12 caracteres. Al guardar se cerrarán tus otras sesiones.</p>
+    <form method="post" action="/api/auth/password" data-api="/api/auth/password" data-success="Contraseña actualizada. Tus otras sesiones se cerraron." data-reset class="mt-5 space-y-5">
       <Field name="actual" label="Contraseña actual" type="password" autocomplete="current-password" required max={128} />
       <Field name="password" label="Contraseña nueva" type="password" autocomplete="new-password" required min={12} max={128} />
       <Field name="confirmar" label="Repite la contraseña nueva" type="password" autocomplete="new-password" required min={12} max={128} />
-      <FormStatus /><button class={primary} type="submit">Cambiar contraseña</button>
+      <div class="space-y-4 pt-2">
+        <FormStatus />
+        <button class:list={[primary, 'w-full sm:w-auto']} type="submit">Cambiar contraseña</button>
+      </div>
     </form>
   </section>
 </AdminLayout>

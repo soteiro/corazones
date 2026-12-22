@@ -57,23 +57,42 @@ function normalizeName(name: string): string {
     .trim().replace(/\s+/gu, ' ');
 }
 
+export async function productNameExists(locals: App.Locals, name: string, excludeId?: string): Promise<boolean> {
+  const key = normalizeName(name);
+  if (!key) return false;
+  const db = getDatabase(locals);
+  const direct = excludeId
+    ? await db.prepare('SELECT id FROM productos WHERE nombre_normalizado = ? AND id != ? LIMIT 1').bind(key, excludeId).first<{ id: string }>()
+    : await db.prepare('SELECT id FROM productos WHERE nombre_normalizado = ? LIMIT 1').bind(key).first<{ id: string }>();
+  if (direct) return true;
+  const legacyQuery = excludeId
+    ? db.prepare('SELECT nombre FROM productos WHERE nombre_normalizado IS NULL AND id != ?').bind(excludeId)
+    : db.prepare('SELECT nombre FROM productos WHERE nombre_normalizado IS NULL');
+  const { results: legacy } = await legacyQuery.all<{ nombre: string }>();
+  return legacy.some(row => normalizeName(row.nombre) === key);
+}
+
 async function catalogNameKey(
   db: D1Database,
   kind: 'producto' | 'categoría',
   name: string,
-  existing?: { name: string; key: string | null },
+  existing?: { id: string; name: string; key: string | null },
 ): Promise<string | null> {
   const key = normalizeName(name);
   if (existing && normalizeName(existing.name) === key) return existing.key;
-  const query = kind === 'producto'
-    ? 'SELECT nombre FROM productos WHERE nombre_normalizado IS NULL'
-    : 'SELECT titulo AS nombre FROM categorias WHERE nombre_normalizado IS NULL';
-  const { results: legacy } = await db.prepare(query).all<{ nombre: string }>();
-  if (legacy.some(row => normalizeName(row.nombre) === key)) {
-    throw new HttpError(409, kind === 'producto'
-      ? 'Ya existe un producto con ese nombre. Elige otro nombre.'
-      : 'Ya existe una categoría con ese nombre. Elige otro nombre.');
-  }
+  const errorMessage = kind === 'producto'
+    ? 'Ya existe un producto con ese nombre. Usa un nombre distinto.'
+    : 'Ya existe una categoría con ese nombre. Usa un nombre distinto.';
+  const table = kind === 'producto' ? 'productos' : 'categorias';
+  const column = kind === 'producto' ? 'nombre' : 'titulo';
+  const duplicate = existing
+    ? await db.prepare(`SELECT id FROM ${table} WHERE nombre_normalizado = ? AND id != ? LIMIT 1`).bind(key, existing.id).first()
+    : await db.prepare(`SELECT id FROM ${table} WHERE nombre_normalizado = ? LIMIT 1`).bind(key).first();
+  if (duplicate) throw new HttpError(409, errorMessage);
+  const { results: legacy } = existing
+    ? await db.prepare(`SELECT ${column} AS nombre FROM ${table} WHERE nombre_normalizado IS NULL AND id != ?`).bind(existing.id).all<{ nombre: string }>()
+    : await db.prepare(`SELECT ${column} AS nombre FROM ${table} WHERE nombre_normalizado IS NULL`).all<{ nombre: string }>();
+  if (legacy.some(row => normalizeName(row.nombre) === key)) throw new HttpError(409, errorMessage);
   return key;
 }
 
@@ -89,7 +108,7 @@ export async function saveProduct(context: APIContext, data: Record<string, unkn
   const existing = existingId ? await getProduct(context.locals, id) : null;
   if (existingId && !existing) throw new HttpError(404, 'El producto ya no existe.');
   const name = text(data, 'nombre', 150, true);
-  const key = await catalogNameKey(db, 'producto', name, existing ? { name: existing.nombre, key: existing.nombre_normalizado } : undefined);
+  const key = await catalogNameKey(db, 'producto', name, existing ? { id: existing.id, name: existing.nombre, key: existing.nombre_normalizado } : undefined);
   const slug = data.slug === undefined ? existing?.slug ?? slugFromName(name, 'producto') : slugValue(data);
   const alternateSlug = data.slug === undefined ? `${slug}-${id}` : slug;
   const state = text(data, 'estado', 20, true);
@@ -129,7 +148,7 @@ export async function saveCategory(context: APIContext, data: Record<string, unk
   const existing = id ? await db.prepare('SELECT * FROM categorias WHERE id=?').bind(id).first<AdminCategory>() : null;
   if (id && !existing) throw new HttpError(404, 'La categoría ya no existe.');
   const name = text(data, 'titulo', 150, true);
-  const key = await catalogNameKey(db, 'categoría', name, existing ? { name: existing.titulo, key: existing.nombre_normalizado } : undefined);
+  const key = await catalogNameKey(db, 'categoría', name, existing ? { id: existing.id, name: existing.titulo, key: existing.nombre_normalizado } : undefined);
   const slug = data.slug === undefined ? existing?.slug ?? slugFromName(name, 'categoria') : slugValue(data);
   const description = text(data, 'descripcion', 2000);
   const order = data.orden === undefined || data.orden === '' ? existing?.orden ?? 0 : integer(data, 'orden');

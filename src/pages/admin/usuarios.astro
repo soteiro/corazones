@@ -2,28 +2,42 @@
 import AdminLayout from '../../layouts/AdminLayout.astro';
 import Field from '../../components/admin/Field.astro';
 import FormStatus from '../../components/admin/FormStatus.astro';
-import { checkbox, disclosure, heading, help, input, label, primary } from '../../components/admin/ui';
+import { badgeMuted, badgeNeutral, badgeSuccess, card, checkbox, heading, help, input, label, primary, subtleCard } from '../../components/admin/ui';
 import { listUsers } from '../../lib/server/admin';
 const users = await listUsers(Astro.locals);
 ---
 <AdminLayout title="Usuarios" description="Los editores gestionan productos, categorías y fotos. Los administradores también cambian los contactos y gestionan los accesos.">
-  <details class="max-w-2xl">
-    <summary class={disclosure}>Añadir usuario</summary>
-    <form method="post" action="/api/admin/usuarios" data-api="/api/admin/usuarios" data-reload class="mt-6 grid gap-6 sm:grid-cols-2">
-      <Field name="nombre" label="Nombre" required max={150} autocomplete="off" />
-      <Field name="email" label="Correo electrónico" type="email" required max={254} autocomplete="off" />
-      <Field name="password" label="Contraseña inicial" type="password" required min={12} max={128} autocomplete="new-password" help="Usa al menos 12 caracteres. La persona podrá cambiarla en Mi cuenta." />
-      <div><label for="rol_id" class={label}>Permisos</label><select id="rol_id" name="rol_id" class={input}><option value="editor">Editor</option><option value="administrador">Administrador</option></select></div>
-      <div class="sm:col-span-2"><FormStatus /><button class={`${primary} mt-4`} type="submit">Crear usuario</button></div>
-    </form>
-  </details>
-  <section class="mt-7 max-w-2xl border-t border-marron/25 pt-5" aria-labelledby="accesos">
-    <h2 id="accesos" class={heading}>Personas con acceso</h2>
-    <div class="mt-4 space-y-3">{users.map(user => <details><summary class={disclosure}><span>{user.nombre}</span><span class="ml-3 text-base font-normal text-gray-800">{user.rol_id === 'administrador' ? 'Administrador' : 'Editor'} · {user.activo ? 'Activo' : 'Desactivado'}</span></summary>
-    <form method="post" data-api={`/api/admin/usuarios/${user.id}`} data-method="PATCH" data-reload class="mt-5 grid gap-6 pb-4 sm:grid-cols-2">
-      <Field name="nombre" label="Nombre" value={user.nombre} required max={150} /><Field name="email" label="Correo electrónico" type="email" value={user.email} required max={254} />
-      <div><label for={`rol-${user.id}`} class={label}>Permisos</label><select id={`rol-${user.id}`} name="rol_id" class={input}><option value="editor" selected={user.rol_id === 'editor'}>Editor</option><option value="administrador" selected={user.rol_id === 'administrador'}>Administrador</option></select></div>
-      <label class="flex min-h-12 items-center gap-3"><input type="checkbox" name="activo" checked={Boolean(user.activo)} class={checkbox} /> Acceso activo</label>
-      <div class="space-y-3 sm:col-span-2"><p class={help}>Si guardas, esta persona tendrá que entrar de nuevo. Debe quedar al menos un administrador activo.</p><FormStatus /><button class={primary} type="submit">Guardar usuario</button></div>
-    </form></details>)}</div></section>
+  <div class="max-w-2xl space-y-10">
+    <section class={card} aria-labelledby="nuevo-usuario">
+      <h2 id="nuevo-usuario" class:list={[heading, 'pb-4 border-b border-marron/15']}>Añadir usuario</h2>
+      <form method="post" action="/api/admin/usuarios" data-api="/api/admin/usuarios" data-reload class="mt-5 grid gap-4 sm:grid-cols-2">
+        <Field name="nombre" label="Nombre" required max={150} autocomplete="off" />
+        <Field name="email" label="Correo electrónico" type="email" required max={254} autocomplete="off" />
+        <Field name="password" label="Contraseña inicial" type="password" required min={12} max={128} autocomplete="new-password" help="Usa al menos 12 caracteres. La persona podrá cambiarla en Mi cuenta." />
+        <div><label for="rol_id" class={label}>Permisos</label><select id="rol_id" name="rol_id" class={input}><option value="editor">Editor</option><option value="administrador">Administrador</option></select></div>
+        <div class="space-y-4 pt-2 sm:col-span-2"><FormStatus /><button class={primary} type="submit">Crear usuario</button></div>
+      </form>
+    </section>
+    <section class="border-t border-marron/20 pt-8" aria-labelledby="accesos">
+      <h2 id="accesos" class={heading}>Personas con acceso ({users.length})</h2>
+      <div class="mt-5 space-y-5">{users.map(user => (
+        <article class={subtleCard}>
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-marron/15">
+            <h3 class="text-lg font-semibold text-marron">{user.nombre}</h3>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class={badgeNeutral}>{user.rol_id === 'administrador' ? 'Administrador' : 'Editor'}</span>
+              <span class={user.activo ? badgeSuccess : badgeMuted}>{user.activo ? 'Activo' : 'Desactivado'}</span>
+            </div>
+          </div>
+          <form method="post" data-api={`/api/admin/usuarios/${user.id}`} data-method="PATCH" data-reload class="mt-4 grid gap-4 sm:grid-cols-2">
+            <Field name="nombre" label="Nombre" value={user.nombre} required max={150} />
+            <Field name="email" label="Correo electrónico" type="email" value={user.email} required max={254} />
+            <div><label for={`rol-${user.id}`} class={label}>Permisos</label><select id={`rol-${user.id}`} name="rol_id" class={input}><option value="editor" selected={user.rol_id === 'editor'}>Editor</option><option value="administrador" selected={user.rol_id === 'administrador'}>Administrador</option></select></div>
+            <label class="flex min-h-12 items-center gap-3 self-end"><input type="checkbox" name="activo" checked={Boolean(user.activo)} class={checkbox} /> <span class="font-semibold text-gray-900">Acceso activo</span></label>
+            <div class="space-y-4 pt-2 sm:col-span-2"><p class={help}>Si guardas, esta persona tendrá que entrar de nuevo. Debe quedar al menos un administrador activo.</p><FormStatus /><button class={primary} type="submit">Guardar usuario</button></div>
+          </form>
+        </article>
+      ))}</div>
+    </section>
+  </div>
 </AdminLayout>

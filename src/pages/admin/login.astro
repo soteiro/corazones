@@ -2,14 +2,16 @@
 import AdminLayout from '../../layouts/AdminLayout.astro';
 import Field from '../../components/admin/Field.astro';
 import FormStatus from '../../components/admin/FormStatus.astro';
-import { help, primary } from '../../components/admin/ui';
+import { card, help, primary } from '../../components/admin/ui';
 ---
 <AdminLayout title="Entrar al panel" publicPage>
-  <form method="post" action="/api/auth/login" data-api="/api/auth/login" data-redirect="/admin" data-pending="Entrando…" class="space-y-5">
-    <Field name="email" label="Correo electrónico" type="email" autocomplete="username" required max={254} />
-    <Field name="password" label="Contraseña" type="password" autocomplete="current-password" required max={128} revealPassword />
-    <FormStatus />
-    <button type="submit" class={`${primary} w-full`}>Entrar</button>
-  </form>
-  <p class:list={['mt-6', help]}>Si olvidaste tu contraseña, pide a quien administra el sitio que te dé una nueva.</p>
+  <div class={card}>
+    <form method="post" action="/api/auth/login" data-api="/api/auth/login" data-redirect="/admin" data-pending="Entrando…" class="space-y-5">
+      <Field name="email" label="Correo electrónico" type="email" autocomplete="username" required max={254} />
+      <Field name="password" label="Contraseña" type="password" autocomplete="current-password" required max={128} revealPassword />
+      <FormStatus />
+      <button type="submit" class={`${primary} w-full`}>Entrar</button>
+    </form>
+  </div>
+  <p class:list={['mt-5', help]}>Si olvidaste tu contraseña, pide a quien administra el sitio que te dé una nueva.</p>
 </AdminLayout>

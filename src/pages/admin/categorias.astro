@@ -1,7 +1,7 @@
 ---
 import AdminLayout from '../../layouts/AdminLayout.astro';
 import CategoryForm from '../../components/admin/CategoryForm.astro';
-import { disclosure, heading, help, notice } from '../../components/admin/ui';
+import { card, heading, help, notice, subtleCard } from '../../components/admin/ui';
 import { listCategories } from '../../lib/server/admin';
 const categories = await listCategories(Astro.locals);
 const returnToProduct = Astro.url.searchParams.get('volver') === 'producto';
@@ -9,22 +9,22 @@ const result = Astro.url.searchParams.get('resultado');
 const message = result === 'guardada' ? 'Categoría guardada.' : result === 'eliminada' ? 'Categoría eliminada.' : undefined;
 ---
 <AdminLayout title="Categorías">
-  <div class="max-w-2xl space-y-6">
+  <div class="max-w-2xl space-y-10">
     {message && <p class={notice} data-page-feedback tabindex="-1">{message}</p>}
-    {categories.length === 0 && <p class={help}>Crea una categoría para agrupar tus productos. Por ejemplo, Gorros.</p>}
-    <details open={categories.length === 0 || returnToProduct}>
-      <summary class={disclosure}>Añadir categoría</summary>
+    <section aria-labelledby="nueva-categoria" class={card}>
+      <h2 id="nueva-categoria" class:list={[heading, 'pb-4 border-b border-marron/15']}>Añadir categoría</h2>
+      {categories.length === 0 && <p class:list={[help, 'mt-4']}>Crea una categoría para agrupar tus productos. Por ejemplo, Gorros.</p>}
       <CategoryForm returnToProduct={returnToProduct} />
-    </details>
+    </section>
     {categories.length > 0 && (
-      <section class="border-t border-marron/25 pt-6" aria-labelledby="categorias">
-        <h2 class={heading} id="categorias">Categorías del catálogo</h2>
-        <div class="mt-4 space-y-3">
+      <section class="border-t border-marron/20 pt-8" aria-labelledby="categorias">
+        <h2 class={heading} id="categorias">Categorías del catálogo ({categories.length})</h2>
+        <div class="mt-5 space-y-5">
           {categories.map(category => (
-            <details>
-              <summary class={disclosure}>{category.titulo}</summary>
+            <article class={subtleCard}>
+              <h3 class="pb-3 border-b border-marron/15 text-lg font-semibold text-marron">{category.titulo}</h3>
               <CategoryForm category={category} />
-            </details>
+            </article>
           ))}
         </div>
       </section>

@@ -1,7 +1,7 @@
 ---
 import Field from './Field.astro';
 import FormStatus from './FormStatus.astro';
-import { danger, disclosure, primary } from './ui';
+import { danger, primary } from './ui';
 import type { AdminCategory } from '../../lib/server/admin';
 
 interface Props {
@@ -11,17 +11,14 @@ interface Props {
 const { category, returnToProduct = false } = Astro.props;
 const api = category ? `/api/admin/categorias/${category.id}` : '/api/admin/categorias';
 ---
-<form method="post" data-api={api} data-method={category ? 'PATCH' : 'POST'} data-redirect={returnToProduct ? '/admin/productos/nuevo' : '/admin/categorias?resultado=guardada'} data-redirect-id-param={returnToProduct ? 'categoria' : undefined} class="mt-4 max-w-xl space-y-4">
+<form method="post" data-api={api} data-method={category ? 'PATCH' : 'POST'} data-redirect={returnToProduct ? '/admin/productos/nuevo' : '/admin/categorias?resultado=guardada'} data-redirect-id-param={returnToProduct ? 'categoria' : undefined} class="mt-4 space-y-4">
   <Field name="titulo" label="Nombre de la categoría" value={category?.titulo} required max={150} />
-  <details>
-    <summary class={disclosure}>Descripción y orden (opcional)</summary>
-    <div class="mt-4 space-y-4">
-      <Field name="descripcion" label="Descripción" value={category?.descripcion} max={2000} />
-      <Field name="orden" label="Orden en el catálogo" type="number" value={category?.orden ?? 0} min={0} max={1000000000} help="Los números más bajos aparecen primero." />
-    </div>
-  </details>
+  <div class="grid gap-4 sm:grid-cols-2">
+    <Field name="descripcion" label="Descripción (opcional)" value={category?.descripcion} max={2000} />
+    <Field name="orden" label="Orden en el catálogo" type="number" value={category?.orden ?? 0} min={0} max={1000000000} help="Los números más bajos aparecen primero." />
+  </div>
   <FormStatus />
-  <div class="flex flex-wrap gap-3">
+  <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
     <button class={primary} type="submit">{category ? 'Guardar categoría' : 'Crear categoría'}</button>
     {category && (
       <button class={danger} type="button" data-delete={api} data-delete-redirect="/admin/categorias?resultado=eliminada" data-confirm={`¿Eliminar «${category.titulo}»? Puedes hacerlo si la categoría está vacía.`}>Eliminar categoría</button>

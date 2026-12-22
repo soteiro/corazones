@@ -55,8 +55,8 @@ export function failure(error: unknown): Response {
   if (error instanceof HttpError) return json({ error: error.message }, error.status);
   const message = error instanceof Error ? `${error.message} ${error.cause instanceof Error ? error.cause.message : ''}` : '';
   if (message.includes('ultimo_administrador')) return json({ error: 'Debe quedar al menos un administrador activo.' }, 409);
-  if (message.includes('UNIQUE constraint failed: productos.nombre_normalizado')) return json({ error: 'Ya existe un producto con ese nombre. Elige otro nombre.' }, 409);
-  if (message.includes('UNIQUE constraint failed: categorias.nombre_normalizado')) return json({ error: 'Ya existe una categoría con ese nombre. Elige otro nombre.' }, 409);
+  if (message.includes('UNIQUE constraint failed: productos.nombre_normalizado')) return json({ error: 'Ya existe un producto con ese nombre. Usa un nombre distinto.' }, 409);
+  if (message.includes('UNIQUE constraint failed: categorias.nombre_normalizado')) return json({ error: 'Ya existe una categoría con ese nombre. Usa un nombre distinto.' }, 409);
   if (message.includes('UNIQUE constraint')) return json({ error: 'Ya existe un registro con ese correo, nombre o dirección.' }, 409);
   if (message.includes('FOREIGN KEY constraint')) return json({ error: 'Este registro está en uso o ya no existe. Revisa los datos antes de continuar.' }, 409);
   console.error('Error del panel:', error instanceof Error ? error.name : 'desconocido');

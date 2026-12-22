@@ -1,21 +1,37 @@
 ---
 import AdminLayout from '../../layouts/AdminLayout.astro';
 import { listProducts } from '../../lib/server/admin';
-import { heading, help, primary, textLink } from '../../components/admin/ui';
+import { badgeSuccess, badgeWarning, card, heading, help, primary, subtleCard, textLink } from '../../components/admin/ui';
 const products = await listProducts(Astro.locals);
 ---
 <AdminLayout title="Mi catálogo">
-  <a href="/admin/productos/nuevo" class:list={[primary, 'w-full sm:w-auto']}>Añadir producto</a>
-  {products.length > 0 ? (
-    <section class="mt-8 max-w-3xl border-t border-marron/25 pt-6" aria-labelledby="productos">
-      <h2 id="productos" class={heading}>Productos recientes</h2>
-      <ul class="mt-3 divide-y divide-marron/25">
-        {products.slice(0, 5).map(product => <li class="flex flex-wrap items-center justify-between gap-x-4 py-1">
-          <a href={`/admin/productos/${product.id}`} class={textLink}>{product.nombre}<span class="sr-only"> (editar)</span></a>
-          <span class="py-1 text-base text-gray-700">{product.publicado ? 'En el catálogo' : 'Borrador'}</span>
-        </li>)}
-      </ul>
-      <a href="/admin/productos" class:list={[textLink, 'mt-2']}>Ver todos los productos</a>
-    </section>
-  ) : <p class:list={[help, 'mt-4']}>Cuando añadas tu primer producto, aparecerá aquí.</p>}
+  <div class="max-w-3xl space-y-8">
+    <div>
+      <a href="/admin/productos/nuevo" class:list={[primary, 'w-full sm:w-auto']}>Añadir producto</a>
+    </div>
+    {products.length > 0 ? (
+      <section class={card} aria-labelledby="productos">
+        <div class="flex flex-wrap items-baseline justify-between gap-2 pb-4 border-b border-marron/15">
+          <h2 id="productos" class={heading}>Productos recientes</h2>
+          <a href="/admin/productos" class={textLink}>Ver todos</a>
+        </div>
+        <ul class="divide-y divide-marron/15">
+          {products.slice(0, 5).map(product => (
+            <li class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
+              <a href={`/admin/productos/${product.id}`} class="inline-flex min-h-12 items-center font-semibold text-gray-900 transition hover:text-turquesa">
+                {product.nombre}<span class="sr-only"> (editar)</span>
+              </a>
+              <span class={product.publicado ? badgeSuccess : badgeWarning}>
+                {product.publicado ? 'En el catálogo' : 'Borrador'}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ) : (
+      <div class={subtleCard}>
+        <p class={help}>Cuando añadas tu primer producto, aparecerá aquí.</p>
+      </div>
+    )}
+  </div>
 </AdminLayout>

@@ -179,6 +179,13 @@ export default {
     const saved = await (await admin.request(`/api/admin/productos/${id}`)).json();
     assert.equal(saved.slug, 'gorro-azul');
     assert.equal(saved.nombre, 'Gorro celeste');
+
+    const existsCheck = await (await admin.request('/api/admin/productos?verificar_nombre=GORRO%20%20CELESTE')).json();
+    assert.equal(existsCheck.existe, true);
+    const selfCheck = await (await admin.request(`/api/admin/productos?verificar_nombre=Gorro%20celeste&excluir=${id}`)).json();
+    assert.equal(selfCheck.existe, false);
+    const freshCheck = await (await admin.request('/api/admin/productos?verificar_nombre=Bufanda%20nueva')).json();
+    assert.equal(freshCheck.existe, false);
   });
   await check('configuración chilena y rastreo del sitio público', async () => {
     const site = await (await admin.request('/api/admin/configuracion')).json();

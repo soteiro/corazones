@@ -1,10 +1,14 @@
 ---
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import { listProducts } from '../../../lib/server/admin';
-import { help, notice, primary, textLink } from '../../../components/admin/ui';
+import { badgeMuted, badgeNeutral, badgeSuccess, badgeWarning, card, help, notice, primary, subtleCard } from '../../../components/admin/ui';
 const products = await listProducts(Astro.locals);
 const clp = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP' });
-const states: Record<string, string> = { disponible: 'Disponible', vendido: 'Vendido', 'a-pedido': 'A pedido' };
+const states: Record<string, { label: string; badge: string }> = {
+  disponible: { label: 'Disponible', badge: badgeSuccess },
+  vendido: { label: 'Vendido', badge: badgeMuted },
+  'a-pedido': { label: 'A pedido', badge: badgeNeutral },
+};
 const messages = new Map([
   ['guardado', 'Producto guardado.'],
   ['eliminado', 'Producto eliminado.'],
@@ -12,22 +16,39 @@ const messages = new Map([
 const message = messages.get(Astro.url.searchParams.get('resultado') ?? '');
 ---
 <AdminLayout title="Productos">
-  {message && <p class:list={[notice, 'mb-4']} data-page-feedback tabindex="-1">{message}</p>}
-  <a href="/admin/productos/nuevo" class:list={[primary, 'w-full sm:w-auto']}>Añadir producto</a>
-  {products.length ? (
-    <ul class="mt-6 max-w-3xl divide-y divide-marron/25 border-y border-marron/25">
-      {products.map(product => (
-        <li class="py-3 sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-6">
-          <div>
-            <a href={`/admin/productos/${product.id}`} class={textLink}>{product.nombre}<span class="sr-only"> (editar)</span></a>
-            <p class="text-base text-gris">{product.categoria} · {clp.format(product.precio)}</p>
-          </div>
-          <p class="mt-2 text-base text-gray-800 sm:mt-0">
-            <span class="font-semibold">{product.publicado ? 'En el catálogo' : 'Borrador'}</span>
-            <span> · {states[product.estado]}</span>
-          </p>
-        </li>
-      ))}
-    </ul>
-  ) : <p class:list={[help, 'mt-4']}>Todavía no hay productos. Usa «Añadir producto» para empezar.</p>}
+  <div class="max-w-3xl space-y-8">
+    {message && <p class={notice} data-page-feedback tabindex="-1">{message}</p>}
+    <div>
+      <a href="/admin/productos/nuevo" class:list={[primary, 'w-full sm:w-auto']}>Añadir producto</a>
+    </div>
+    {products.length ? (
+      <section class={card} aria-label="Lista de productos">
+        <ul class="divide-y divide-marron/15">
+          {products.map(product => {
+            const state = states[product.estado] ?? { label: product.estado, badge: badgeNeutral };
+            return (
+              <li class="py-3.5 first:pt-0 last:pb-0 sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-6">
+                <div class="min-w-0">
+                  <a href={`/admin/productos/${product.id}`} class="inline-flex min-h-12 items-center text-lg font-semibold text-gray-900 transition hover:text-turquesa">
+                    {product.nombre}<span class="sr-only"> (editar)</span>
+                  </a>
+                  <p class="text-base text-gris tabular-nums">{product.categoria} · {clp.format(product.precio)}</p>
+                </div>
+                <div class="mt-2 flex flex-wrap items-center gap-2 sm:mt-0">
+                  <span class={product.publicado ? badgeSuccess : badgeWarning}>
+                    {product.publicado ? 'En el catálogo' : 'Borrador'}
+                  </span>
+                  <span class={state.badge}>{state.label}</span>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    ) : (
+      <div class={subtleCard}>
+        <p class={help}>Todavía no hay productos. Usa «Añadir producto» para empezar.</p>
+      </div>
+    )}
+  </div>
 </AdminLayout>

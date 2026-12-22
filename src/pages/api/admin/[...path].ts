@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
 import { requireUser } from '../../../lib/server/auth';
 import { getDatabase, getMediaBucket } from '../../../lib/server/cloudflare';
-import { getProduct, getSettings, listCategories, listProducts, listUsers, productImages, saveCategory, saveProduct, saveSettings, saveUser, uploadImage } from '../../../lib/server/admin';
+import { getProduct, getSettings, listCategories, listProducts, listUsers, productImages, productNameExists, saveCategory, saveProduct, saveSettings, saveUser, uploadImage } from '../../../lib/server/admin';
 import { failure, HttpError, json, readBody, readJson } from '../../../lib/server/http';
 
 const handle: APIRoute = async context => {
@@ -15,7 +15,14 @@ const handle: APIRoute = async context => {
     if (resource === 'usuarios' || resource === 'configuracion' || resource === 'roles') requireUser(context, true);
     if (method === 'GET') {
       if (resource === 'productos') {
-        if (!id) return json(await listProducts(context.locals));
+        if (!id) {
+          const checkName = context.url.searchParams.get('verificar_nombre');
+          if (checkName !== null) {
+            const exclude = context.url.searchParams.get('excluir') || undefined;
+            return json({ existe: await productNameExists(context.locals, checkName, exclude) });
+          }
+          return json(await listProducts(context.locals));
+        }
         const product = await getProduct(context.locals, id);
         if (!product) throw new HttpError(404, 'El producto ya no existe.');
         return json({ ...product, imagenes: await productImages(context.locals, id) });

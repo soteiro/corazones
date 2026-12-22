@@ -34,6 +34,71 @@ async function api(path: string, method: string, body?: BodyInit, json = false):
   if (!response.ok) throw new Error(typeof result.error === 'string' ? result.error : 'No se pudo guardar. Inténtalo de nuevo.');
   return result;
 }
+const productNameForm = document.querySelector<HTMLFormElement>('form[data-check-product-name]');
+const productNameInput = productNameForm?.querySelector<HTMLInputElement>('input[name=nombre]') ?? null;
+const productNameError = productNameForm?.querySelector<HTMLElement>('[data-product-name-error]') ?? null;
+let productNameDuplicate = false;
+let productNameController: AbortController | null = null;
+let productNameTimer: number | undefined;
+let lastCheckedName = '';
+
+function setProductNameDuplicate(duplicate: boolean) {
+  productNameDuplicate = duplicate;
+  if (!productNameInput || !productNameError) return;
+  productNameError.textContent = duplicate
+    ? 'Ya existe un producto con ese nombre. Usa un nombre distinto.'
+    : '';
+  productNameInput.setAttribute('aria-invalid', duplicate ? 'true' : 'false');
+  productNameInput.classList.toggle('border-red-800', duplicate);
+}
+
+async function checkProductName(force = false): Promise<boolean> {
+  if (!productNameForm || !productNameInput) return false;
+  const value = productNameInput.value.trim();
+  if (!value) {
+    lastCheckedName = '';
+    setProductNameDuplicate(false);
+    return false;
+  }
+  if (!force && value === lastCheckedName) return productNameDuplicate;
+  productNameController?.abort();
+  productNameController = new AbortController();
+  const params = new URLSearchParams({ verificar_nombre: value });
+  const excludeId = productNameForm.dataset.checkProductName;
+  if (excludeId) params.set('excluir', excludeId);
+  try {
+    const response = await fetch(`/api/admin/productos?${params}`, {
+      credentials: 'same-origin',
+      signal: productNameController.signal,
+    });
+    if (!response.ok) return false;
+    const result: unknown = await response.json();
+    const exists = typeof result === 'object' && result !== null && 'existe' in result && result.existe === true;
+    lastCheckedName = value;
+    setProductNameDuplicate(exists);
+    return exists;
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') return productNameDuplicate;
+    return false;
+  }
+}
+
+if (productNameInput) {
+  productNameInput.addEventListener('input', () => {
+    window.clearTimeout(productNameTimer);
+    if (!productNameInput.value.trim()) {
+      lastCheckedName = '';
+      setProductNameDuplicate(false);
+      return;
+    }
+    productNameTimer = window.setTimeout(() => { void checkProductName(); }, 300);
+  });
+  productNameInput.addEventListener('blur', () => {
+    window.clearTimeout(productNameTimer);
+    void checkProductName();
+  });
+}
+
 for (const form of document.querySelectorAll<HTMLFormElement>('form[data-api]')) {
   form.addEventListener('invalid', event => {
     if (!(event.target instanceof HTMLElement)) return;
@@ -45,6 +110,11 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-api]'))
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (uploading) { status(form, 'Espera a que terminen de subir las fotos.', true); return; }
+    if (form === productNameForm && await checkProductName(true)) {
+      status(form, 'Ya existe un producto con ese nombre. Usa un nombre distinto.', true);
+      productNameInput?.focus();
+      return;
+    }
     const data: Record<string, string> = {};
     for (const [key, value] of new FormData(form)) if (typeof value === 'string') data[key] = value;
     if (data.confirmar !== undefined && data.confirmar !== data.password) { status(form, 'Las contraseñas nuevas no coinciden.', true); return; }
@@ -163,7 +233,7 @@ upload?.addEventListener('change', async () => {
       const li = document.createElement('li');
       li.dataset.imageId = image.id;
       li.tabIndex = -1;
-      li.className = 'min-w-0 rounded-md border border-marron/25 bg-white p-3';
+      li.className = 'min-w-0 rounded-lg border border-marron/20 bg-crudo/50 p-3';
       const img = document.createElement('img');
       img.src = `/api/admin/imagenes/${image.id}`;
       img.alt = alt || file.name.replace(/\.[^.]*$/, '') + '.webp';
@@ -174,16 +244,16 @@ upload?.addEventListener('change', async () => {
       caption.className = 'mt-2 text-base text-gris';
       const cover = document.createElement('span');
       cover.dataset.photoCover = '';
-      cover.className = 'block text-base font-semibold text-gray-900';
+      cover.className = 'mt-1 inline-block rounded-full border border-emerald-600/40 bg-emerald-100 px-2.5 py-0.5 text-sm font-semibold text-emerald-900';
       cover.textContent = 'Portada';
       const controls = document.createElement('div');
-      controls.className = 'flex flex-wrap gap-x-4';
-      for (const [attribute, label, accessibleLabel] of [
-        ['data-cover', 'Usar como portada', 'Usar como portada la foto'],
-        ['data-remove-photo', 'Quitar foto', 'Quitar foto'],
+      controls.className = 'mt-1 flex flex-wrap gap-x-4';
+      for (const [attribute, label, accessibleLabel, className] of [
+        ['data-cover', 'Usar como portada', 'Usar como portada la foto', textLink],
+        ['data-remove-photo', 'Quitar foto', 'Quitar foto', 'inline-flex min-h-12 items-center py-2 text-base font-semibold text-red-800 transition hover:text-red-900'],
       ]) {
         const button = document.createElement('button'); button.type = 'button'; button.setAttribute(attribute, ''); button.textContent = label;
-        button.className = textLink;
+        button.className = className;
         button.setAttribute('aria-label', `${accessibleLabel} ${img.alt}`);
         controls.append(button);
       }

@@ -2,35 +2,42 @@
 import AdminLayout from '../../layouts/AdminLayout.astro';
 import Field from '../../components/admin/Field.astro';
 import FormStatus from '../../components/admin/FormStatus.astro';
-import { disclosure, heading, primary } from '../../components/admin/ui';
+import { card, heading, primary, subtleCard } from '../../components/admin/ui';
 import { getSettings } from '../../lib/server/admin';
 if (Astro.locals.usuario?.rol_id !== 'administrador') return Astro.redirect('/admin', 303);
 const settings = (await getSettings(Astro.locals))!;
 ---
 <AdminLayout title="Sitio y contactos" description="Estos datos se muestran en el sitio público.">
-  <form method="post" data-api="/api/admin/configuracion" data-method="PATCH" data-unsaved class="max-w-2xl space-y-7">
-    <fieldset class="grid min-w-0 gap-5 sm:grid-cols-2">
-      <legend class:list={[heading, 'mb-3']}>Datos del sitio</legend>
-      <Field name="nombre_sitio" label="Nombre del sitio" value={settings.nombre_sitio} required max={150} />
-      <Field name="ciudad" label="Ciudad en Chile" value={settings.ciudad} required max={100} />
+  <form method="post" data-api="/api/admin/configuracion" data-method="PATCH" data-unsaved class="max-w-2xl space-y-8">
+    <fieldset class:list={[card, 'min-w-0']}>
+      <legend class:list={[heading, 'float-left w-full pb-4 border-b border-marron/15']}>Datos del sitio</legend>
+      <div class="clear-both grid gap-4 pt-4 sm:grid-cols-2">
+        <Field name="nombre_sitio" label="Nombre del sitio" value={settings.nombre_sitio} required max={150} />
+        <Field name="ciudad" label="Ciudad en Chile" value={settings.ciudad} required max={100} />
+      </div>
     </fieldset>
-    <fieldset class="grid min-w-0 gap-5 border-t border-marron/25 pt-3 sm:grid-cols-2">
-      <legend class:list={[heading, 'pr-4']}>Cómo contactarte (opcional)</legend>
-      <Field name="whatsapp_numero" label="WhatsApp" value={settings.whatsapp_numero} type="tel" max={20} help="Incluye +56 al principio. Ejemplo: +56912345678." />
-      <Field name="instagram_url" label="Enlace de Instagram" type="url" value={settings.instagram_url} max={500} help="Pega el enlace de tu perfil." />
-      <Field name="email" label="Correo público" type="email" value={settings.email} max={254} />
-      <Field name="telefono" label="Teléfono público" type="tel" value={settings.telefono} max={50} />
+    <fieldset class:list={[card, 'min-w-0']}>
+      <legend class:list={[heading, 'float-left w-full pb-4 border-b border-marron/15']}>Cómo contactarte (opcional)</legend>
+      <div class="clear-both grid gap-4 pt-4 sm:grid-cols-2">
+        <Field name="whatsapp_numero" label="WhatsApp" value={settings.whatsapp_numero} type="tel" max={20} help="Incluye +56 al principio. Ejemplo: +56912345678." />
+        <Field name="instagram_url" label="Enlace de Instagram" type="url" value={settings.instagram_url} max={500} help="Pega el enlace de tu perfil." />
+        <Field name="email" label="Correo público" type="email" value={settings.email} max={254} />
+        <Field name="telefono" label="Teléfono público" type="tel" value={settings.telefono} max={50} />
+      </div>
     </fieldset>
-    <details>
-      <summary class={disclosure}>Más datos del sitio</summary>
-      <div class="mt-4 grid gap-5 sm:grid-cols-2">
+    <fieldset class:list={[subtleCard, 'min-w-0']}>
+      <legend class:list={[heading, 'float-left w-full pb-4 border-b border-marron/15']}>Más datos del sitio (opcional)</legend>
+      <div class="clear-both grid gap-4 pt-4 sm:grid-cols-2">
         <div class="sm:col-span-2"><Field name="descripcion" label="Descripción del sitio" type="textarea" value={settings.descripcion} max={1000} /></div>
         <Field name="direccion" label="Dirección" value={settings.direccion} max={500} />
         <Field name="horario_atencion" label="Horario de atención" value={settings.horario_atencion} max={500} />
         <Field name="whatsapp_mensaje" label="Mensaje inicial de WhatsApp" value={settings.whatsapp_mensaje} max={1000} />
         <Field name="instagram_usuario" label="Nombre de usuario en Instagram" value={settings.instagram_usuario} max={100} />
       </div>
-    </details>
-    <div class="space-y-3"><FormStatus /><button class={primary} type="submit">Guardar cambios</button></div>
+    </fieldset>
+    <div class="space-y-4 pt-2">
+      <FormStatus />
+      <button class:list={[primary, 'w-full sm:w-auto']} type="submit">Guardar cambios</button>
+    </div>
   </form>
 </AdminLayout>

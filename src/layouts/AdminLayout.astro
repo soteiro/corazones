@@ -6,15 +6,18 @@ interface Props { title: string; description?: string; publicPage?: boolean; }
 const { title, description, publicPage = false } = Astro.props;
 const user = Astro.locals.usuario;
 const config = await getConfiguracion(Astro.locals);
-const mainLinks = [
-  ['/admin', 'Inicio'], ['/admin/productos', 'Productos'], ['/admin/categorias', 'Categorías'],
-];
-const otherLinks = [
-  ['/admin/cuenta', 'Mi cuenta'],
+const navLinks = [
+  ['/admin', 'Inicio'],
+  ['/admin/productos', 'Productos'],
+  ['/admin/categorias', 'Categorías'],
   ...(user?.rol_id === 'administrador' ? [['/admin/configuracion', 'Sitio y contactos'], ['/admin/usuarios', 'Usuarios']] : []),
+  ['/admin/cuenta', 'Mi cuenta'],
 ];
 const current = Astro.url.pathname.replace(/\/$/, '');
 const isCurrent = (href: string) => current === href || current.startsWith(`${href}/`) && href !== '/admin';
+const utilityBase = 'inline-flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-lg px-2.5 py-1.5 text-center text-xs leading-tight font-semibold transition sm:flex-row sm:gap-2 sm:px-3.5 sm:py-2 sm:text-base';
+const catalogAction = `${utilityBase} border border-marron/20 bg-crudo/70 text-marron hover:border-marron/40 hover:bg-crudo`;
+const logoutAction = `${utilityBase} text-gris hover:bg-red-50 hover:text-red-800`;
 ---
 <!doctype html>
 <html lang="es">
@@ -28,34 +31,68 @@ const isCurrent = (href: string) => current === href || current.startsWith(`${hr
   </head>
   <body class="min-h-svh bg-crudo font-sans text-lg leading-relaxed text-gray-900 [background-image:none] selection:bg-lavanda selection:text-gray-900 caret-turquesa">
     <a href="#contenido" class:list={[textLink, 'sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-white focus:p-4']}>Saltar al contenido</a>
-    <header class="border-b border-marron/25 bg-white">
-      <div class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-5 px-4 pt-2 pb-1 sm:px-8 sm:pt-3">
-        <a href={publicPage ? '/' : '/admin'} class="inline-flex min-h-12 items-center py-2 text-xl leading-snug font-semibold text-marron [font-family:Lora,serif]">{config.nombreSitio}</a>
-        {publicPage && <a href="/catalogo" class={textLink}>Ver catálogo</a>}
+    <header class="border-b border-marron/20 bg-white">
+      <div class="mx-auto flex max-w-5xl items-center justify-between gap-2 px-4 py-2.5 sm:gap-5 sm:px-8 sm:py-3">
+        <a href={publicPage ? '/' : '/admin'} class="inline-flex min-h-12 min-w-0 items-center py-1 text-lg leading-tight font-semibold text-marron [font-family:Lora,serif] sm:text-2xl">{config.nombreSitio}</a>
+        {publicPage ? (
+          <a href="/catalogo" class:list={[catalogAction, 'shrink-0']}>
+            <svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7" />
+              <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+              <path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4" />
+              <path d="M2 7h20" />
+              <path d="M22 7v3a2 2 0 0 1-2 2a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12a2 2 0 0 1-2-2V7" />
+            </svg>
+            <span>Ver catálogo</span>
+          </a>
+        ) : (
+          <div class="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+            <a href="/catalogo" target="_blank" rel="noopener" class={catalogAction}>
+              <svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7" />
+                <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+                <path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4" />
+                <path d="M2 7h20" />
+                <path d="M22 7v3a2 2 0 0 1-2 2a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12a2 2 0 0 1-2-2V7" />
+              </svg>
+              <span>Ver catálogo</span>
+              <span class="sr-only"> (abre otra pestaña)</span>
+            </a>
+            <form action="/api/auth/logout" method="POST">
+              <button type="submit" class={logoutAction}>
+                <svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                  <polyline points="16 17 21 12 16 7" />
+                  <line x1="21" x2="9" y1="12" y2="12" />
+                </svg>
+                <span>Cerrar sesión</span>
+              </button>
+            </form>
+          </div>
+        )}
       </div>
-      {!publicPage && <nav aria-label="Panel" class="mx-auto max-w-5xl px-4 pt-1 pb-2 sm:flex sm:items-start sm:justify-between sm:gap-4 sm:px-8">
-        <ul class="grid grid-cols-3 gap-1 sm:flex sm:gap-2">
-          {mainLinks.map(([href, label]) => <li><a
-            href={href}
-            aria-current={isCurrent(href) ? 'page' : undefined}
-            class:list={['flex min-h-12 items-center justify-center rounded-md px-1 py-2 text-center text-base font-semibold sm:px-4 sm:text-lg', isCurrent(href) ? 'bg-turquesa text-white outline-turquesa' : 'text-turquesa underline underline-offset-4 hover:bg-lavanda/50']}
-          >{label}</a></li>)}
-        </ul>
-        <details class="sm:ml-auto">
-          <summary class:list={['min-h-12 cursor-pointer rounded-md px-2 py-2 text-base font-semibold text-turquesa hover:bg-lavanda/50 sm:px-3 sm:text-lg', otherLinks.some(([href]) => isCurrent(href)) && 'underline underline-offset-4']}>Más opciones</summary>
-          <ul class="divide-y divide-marron/20 rounded-md border border-marron/30 px-3">
-            {otherLinks.map(([href, label]) => <li><a href={href} aria-current={isCurrent(href) ? 'page' : undefined} class={textLink}>{label}</a></li>)}
-            <li><a href="/catalogo" target="_blank" rel="noopener" class={textLink}>Ver catálogo<span class="sr-only"> (abre otra pestaña)</span></a></li>
-            <li><form action="/api/auth/logout" method="POST"><button type="submit" class={textLink}>Cerrar sesión</button></form></li>
+      {!publicPage && <nav aria-label="Panel" class="border-t border-marron/15 bg-[#F3EFE6]">
+        <div class="mx-auto max-w-5xl px-4 py-2 sm:px-8">
+          <ul class="flex flex-wrap gap-1.5 sm:gap-2">
+            {navLinks.map(([href, label]) => <li><a
+              href={href}
+              aria-current={isCurrent(href) ? 'page' : undefined}
+              class:list={[
+                'flex min-h-12 items-center justify-center rounded-lg px-3.5 py-2 text-center text-base font-semibold transition sm:px-4',
+                isCurrent(href)
+                  ? 'bg-turquesa text-white shadow-xs outline-turquesa'
+                  : 'text-gray-700 hover:bg-white hover:text-marron',
+              ]}
+            >{label}</a></li>)}
           </ul>
-        </details>
+        </div>
       </nav>}
     </header>
-    <main id="contenido" tabindex="-1" class:list={['mx-auto px-4 pt-7 pb-12 sm:px-8 sm:pt-10', publicPage ? 'max-w-lg' : 'max-w-5xl']}>
+    <main id="contenido" tabindex="-1" class:list={['mx-auto px-4 pt-8 pb-16 sm:px-8 sm:pt-10', publicPage ? 'max-w-lg' : 'max-w-5xl']}>
       <h1 class="text-3xl leading-tight font-semibold text-marron [font-family:Lora,serif] sm:text-4xl">{title}</h1>
-      {description && <p class:list={['mt-3', help]}>{description}</p>}
+      {description && <p class:list={['mt-2', help]}>{description}</p>}
       <noscript><p class:list={['mt-5', help]}>Activa JavaScript y recarga la página para usar los formularios.</p></noscript>
-      <div class="mt-6"><slot /></div>
+      <div class="mt-8"><slot /></div>
     </main>
     <script src="../scripts/admin.ts"></script>
   </body>
