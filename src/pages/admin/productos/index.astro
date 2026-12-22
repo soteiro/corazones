@@ -1,0 +1,33 @@
+---
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { listProducts } from '../../../lib/server/admin';
+import { help, notice, primary, textLink } from '../../../components/admin/ui';
+const products = await listProducts(Astro.locals);
+const clp = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP' });
+const states: Record<string, string> = { disponible: 'Disponible', vendido: 'Vendido', 'a-pedido': 'A pedido' };
+const messages = new Map([
+  ['guardado', 'Producto guardado.'],
+  ['eliminado', 'Producto eliminado.'],
+]);
+const message = messages.get(Astro.url.searchParams.get('resultado') ?? '');
+---
+<AdminLayout title="Productos">
+  {message && <p class:list={[notice, 'mb-4']} data-page-feedback tabindex="-1">{message}</p>}
+  <a href="/admin/productos/nuevo" class:list={[primary, 'w-full sm:w-auto']}>Añadir producto</a>
+  {products.length ? (
+    <ul class="mt-6 max-w-3xl divide-y divide-marron/25 border-y border-marron/25">
+      {products.map(product => (
+        <li class="py-3 sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-6">
+          <div>
+            <a href={`/admin/productos/${product.id}`} class={textLink}>{product.nombre}<span class="sr-only"> (editar)</span></a>
+            <p class="text-base text-gris">{product.categoria} · {clp.format(product.precio)}</p>
+          </div>
+          <p class="mt-2 text-base text-gray-800 sm:mt-0">
+            <span class="font-semibold">{product.publicado ? 'En el catálogo' : 'Borrador'}</span>
+            <span> · {states[product.estado]}</span>
+          </p>
+        </li>
+      ))}
+    </ul>
+  ) : <p class:list={[help, 'mt-4']}>Todavía no hay productos. Usa «Añadir producto» para empezar.</p>}
+</AdminLayout>

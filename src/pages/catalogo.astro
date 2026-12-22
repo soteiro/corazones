@@ -1,0 +1,229 @@
+---
+import Layout from "../layouts/Layout.astro";
+import ProductCard from "../components/ProductCard.astro";
+import { getConfiguracion, listProductos } from "../lib/server/catalogo";
+import { getDatabase } from "../lib/server/cloudflare";
+import { formatPrecio, mediaUrl, getWhatsappUrl as buildWhatsappUrl } from "../lib/catalogo";
+import type { Producto } from "../lib/models";
+
+const [productos, config] = await Promise.all([
+  listProductos(getDatabase(Astro.locals)),
+  getConfiguracion(Astro.locals),
+]);
+const categorias = Array.from(
+  new Map(productos.map((producto) => [producto.categoria.slug, producto.categoria])).values(),
+);
+const getWhatsappUrl = (nombreProducto?: string) => buildWhatsappUrl(config, nombreProducto);
+const whatsappUrl = getWhatsappUrl();
+
+const getBadge = (producto: Producto) => {
+  if (producto.estado === "vendido")
+    return { text: "Vendido", color: "verde" as const };
+  if (producto.estado === "a-pedido")
+    return { text: "A pedido", color: "turquesa" as const };
+  if (producto.destacado)
+    return { text: "Destacado", color: "turquesa" as const };
+  return null;
+};
+---
+
+<Layout
+  title="Catálogo de tejidos"
+  description={`Explora los tejidos artesanales de ${config.nombreSitio}, hechos a mano en ${config.ciudad}, Chile.`}>
+  
+
+  <!-- Hero Banner Catálogo -->
+  <section
+    class="relative min-h-[40svh] py-16 flex items-center justify-center bg-verde">
+    <div class="absolute inset-0 z-0 overflow-hidden">
+      <img
+        src="https://images.unsplash.com/photo-1558171813-4c088753af8f?q=80&w=1920&auto=format&fit=crop"
+        alt="Colección de tejidos hechos a mano"
+        class="w-full h-full object-cover"
+      />
+      <div
+        class="absolute inset-0 bg-black/65">
+      </div>
+    </div>
+    <div class="relative z-10 min-w-0 w-full text-center px-4 max-w-4xl mx-auto">
+      <span
+        class="font-script text-3xl md:text-4xl text-white drop-shadow-md block mb-2"
+        >Explora cada pieza</span
+      >
+      <h1
+        class="font-serif text-4xl md:text-6xl text-white font-bold drop-shadow-lg tracking-tight">
+        Nuestro catálogo
+      </h1>
+      <p
+        class="text-white/85 text-base md:text-lg font-light mt-4 max-w-2xl mx-auto drop-shadow-md">
+        Tejidos hechos a mano en {config.ciudad}, listos para entrega. Revisa las piezas disponibles y sus precios.
+      </p>
+      <!-- Breadcrumb decorativo -->
+      <div
+        class="mt-6 flex flex-wrap items-center justify-center gap-2 text-white text-sm">
+        <a href="/" class="hover:text-white transition">Inicio</a>
+        <span>/</span>
+        <span class="text-white font-medium">Catálogo</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Barra de Filtros por Categoría (dinámica) -->
+  <section
+    class="py-8 border-b border-gris/10 sticky top-20 z-40 backdrop-blur-md bg-crudo/95">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-wrap justify-center gap-3" id="filter-bar">
+        <button
+          data-filter="*"
+          class="filter-btn active px-5 py-2 rounded-full font-serif text-sm transition duration-300 border border-marron bg-marron text-white">
+          Todos
+        </button>
+        {
+          categorias.map((cat) => (
+            <button
+              data-filter={cat.slug}
+              class="filter-btn px-5 py-2 rounded-full font-serif text-sm transition duration-300 border border-gris/30 text-gris hover:border-turquesa hover:text-turquesa">
+              {cat.titulo}
+            </button>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <!-- Grid de Productos -->
+  <section class="py-16 bg-crudo" id="productos">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <!-- Contador de resultados -->
+      <div class="mb-8 flex items-center justify-between">
+        <p class="text-gris text-sm font-serif" id="product-count">
+          Mostrando <span class="font-bold text-marron">{productos.length}</span>{" "}
+          <span id="product-count-label">{productos.length === 1 ? "producto" : "productos"}</span>
+        </p>
+      </div>
+
+      {
+        productos.length > 0 ? (
+          <div
+            class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8"
+            id="product-grid">
+            {productos.map((producto) => {
+              const badge = getBadge(producto);
+              const categoriaSlug = producto.categoria.slug;
+              const imageSrc = producto.imagen ? mediaUrl(producto.imagen.id) : null;
+              return (
+                <div data-category={categoriaSlug}>
+                  <ProductCard
+                    image={imageSrc}
+                    imageAlt={producto.imagen?.alt || producto.nombre}
+                    title={producto.nombre}
+                    description={
+                      producto.descripcion?.substring(0, 50) +
+                        (producto.descripcion?.length > 50 ? "..." : "") || ""
+                    }
+                    price={formatPrecio(producto.precio)}
+                    badge={badge?.text}
+                    badgeColor={badge?.color}
+                    whatsappUrl={getWhatsappUrl(producto.nombre)}
+                  />
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div class="text-center py-20">
+            <p class="font-script text-3xl text-turquesa mb-4">Pronto...</p>
+            <p class="text-gris text-lg">
+              Estamos preparando el catálogo. ¡Vuelve pronto!
+            </p>
+          </div>
+        )
+      }
+    </div>
+  </section>
+
+  <!-- CTA Final -->
+  {whatsappUrl && <section class="py-16 bg-lavanda/20">
+    <div class="max-w-3xl mx-auto px-4 text-center">
+      <span class="font-script text-3xl text-turquesa block mb-2"
+        >¿Te gustó algún tejido?</span
+      >
+      <h2 class="font-serif text-3xl md:text-4xl text-marron font-bold mb-4">
+        Conversemos por WhatsApp
+      </h2>
+      <p class="text-gris mb-8 leading-relaxed">
+        Consúltanos por disponibilidad, medidas o entrega en {config.ciudad}.
+      </p>
+      {
+        whatsappUrl && (
+          <a
+            href={whatsappUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex max-w-full items-center justify-center gap-2 bg-turquesa text-white px-5 sm:px-8 py-3 rounded-full font-serif italic hover:bg-white hover:text-turquesa transition duration-300 shadow-lg border-2 border-transparent hover:border-turquesa">
+            <i data-lucide="message-circle" class="w-5 h-5 shrink-0" aria-hidden="true" />
+            <span class="min-w-0 wrap-anywhere">Escribir por WhatsApp</span>
+          </a>
+        )   
+      }
+    </div>
+  </section>}
+
+
+
+  <!-- Script de Filtrado -->
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const filterBtns = document.querySelectorAll(".filter-btn");
+      const productItems = document.querySelectorAll<HTMLElement>(
+        "#product-grid > [data-category]",
+      );
+      const productCount = document.querySelector("#product-count span");
+      const productCountLabel = document.querySelector("#product-count-label");
+
+      filterBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const filter = btn.getAttribute("data-filter");
+
+          // Update active button styles
+          filterBtns.forEach((b) => {
+            b.classList.remove(
+              "active",
+              "bg-marron",
+              "text-white",
+              "border-marron",
+            );
+            b.classList.add("border-gris/30", "text-gris");
+          });
+          btn.classList.add(
+            "active",
+            "bg-marron",
+            "text-white",
+            "border-marron",
+          );
+          btn.classList.remove("border-gris/30", "text-gris");
+
+          // Filter products
+          let visibleCount = 0;
+          productItems.forEach((item) => {
+            const category = item.getAttribute("data-category");
+            if (filter === "*" || category === filter) {
+              item.classList.remove("hidden");
+              visibleCount++;
+            } else {
+              item.classList.add("hidden");
+            }
+          });
+
+          // Update count
+          if (productCount) {
+            productCount.textContent = visibleCount.toString();
+          }
+          if (productCountLabel) {
+            productCountLabel.textContent = visibleCount === 1 ? "producto" : "productos";
+          }
+        });
+      });
+    });
+  </script>
+</Layout>

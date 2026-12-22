@@ -1,0 +1,35 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "src/components/WhatsappButton.astro"
+        ],
+        "createdAt": "2026-11-16T19:43:34.838Z",
+        "reason": "Assistant review: border-t-2 and border-r-2 form the outline of a 12px tooltip arrow rotated 45 degrees, not a card accent."
+      },
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "src/components/WhatsappButton.astro"
+        ],
+        "createdAt": "2026-11-16T19:43:34.986Z",
+        "reason": "Assistant review: rounded-tr-[2px] softens the tip of the same rotated tooltip arrow; it is intentional geometry, not a rounded card border."
+      },
+      {
+        "rule": "overused-font",
+        "value": "montserrat",
+        "files": [
+          "src/layouts/AdminLayout.astro"
+        ],
+        "createdAt": "2026-11-17T22:19:42.559Z",
+        "reason": "Revisión de Codex: el panel conserva la tipografía Montserrat que ya define el tema del sitio y sirven sus fuentes locales."
+      }
+    ]
+  }
+}

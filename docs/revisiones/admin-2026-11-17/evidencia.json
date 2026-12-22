@@ -1,0 +1,121 @@
+{
+  "pages": [
+    {
+      "device": "desktop",
+      "route": "/admin",
+      "audit": [],
+      "width": 1440,
+      "scroll": 1440,
+      "font": "Montserrat, sans-serif"
+    },
+    {
+      "device": "desktop",
+      "route": "/admin/productos",
+      "audit": [],
+      "width": 1440,
+      "scroll": 1440,
+      "font": "Montserrat, sans-serif"
+    },
+    {
+      "device": "desktop",
+      "route": "/admin/productos/nuevo",
+      "audit": [],
+      "width": 1440,
+      "scroll": 1440,
+      "font": "Montserrat, sans-serif"
+    },
+    {
+      "device": "desktop",
+      "route": "/admin/categorias",
+      "audit": [],
+      "width": 1440,
+      "scroll": 1440,
+      "font": "Montserrat, sans-serif"
+    },
+    {
+      "device": "desktop",
+      "route": "/admin/configuracion",
+      "audit": [],
+      "width": 1440,
+      "scroll": 1440,
+      "font": "Montserrat, sans-serif"
+    },
+    {
+      "device": "desktop",
+      "route": "/admin/usuarios",
+      "audit": [],
+      "width": 1440,
+      "scroll": 1440,
+      "font": "Montserrat, sans-serif"
+    },
+    {
+      "device": "desktop",
+      "route": "/admin/cuenta",
+      "audit": [],
+      "width": 1440,
+      "scroll": 1440,
+      "font": "Montserrat, sans-serif"
+    },
+    {
+      "device": "mobile",
+      "route": "/admin",
+      "audit": [],
+      "width": 390,
+      "scroll": 390,
+      "font": "Montserrat, sans-serif"
+    },
+    {
+      "device": "mobile",
+      "route": "/admin/productos",
+      "audit": [],
+      "width": 390,
+      "scroll": 390,
+      "font": "Montserrat, sans-serif"
+    },
+    {
+      "device": "mobile",
+      "route": "/admin/productos/nuevo",
+      "audit": [],
+      "width": 390,
+      "scroll": 390,
+      "font": "Montserrat, sans-serif"
+    },
+    {
+      "device": "mobile",
+      "route": "/admin/categorias",
+      "audit": [],
+      "width": 390,
+      "scroll": 390,
+      "font": "Montserrat, sans-serif"
+    },
+    {
+      "device": "mobile",
+      "route": "/admin/configuracion",
+      "audit": [],
+      "width": 390,
+      "scroll": 390,
+      "font": "Montserrat, sans-serif"
+    },
+    {
+      "device": "mobile",
+      "route": "/admin/usuarios",
+      "audit": [],
+      "width": 390,
+      "scroll": 390,
+      "font": "Montserrat, sans-serif"
+    },
+    {
+      "device": "mobile",
+      "route": "/admin/cuenta",
+      "audit": [],
+      "width": 390,
+      "scroll": 390,
+      "font": "Montserrat, sans-serif"
+    }
+  ],
+  "checks": [
+    "Formulario real: foto convertida/subida a WebP, producto creado como borrador, editado y publicado.",
+    "320 px y texto al 200 % sin desborde en inicio, producto y usuarios."
+  ],
+  "errors": []
+}

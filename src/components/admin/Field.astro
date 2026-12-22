@@ -1,0 +1,24 @@
+---
+import { help as helpStyle, input, label as labelStyle, textLink } from './ui';
+interface Props {
+  name: string;
+  label: string;
+  value?: string | number;
+  type?: 'text' | 'email' | 'password' | 'tel' | 'url' | 'number' | 'textarea';
+  required?: boolean;
+  help?: string;
+  max?: number;
+  min?: number;
+  autocomplete?: string;
+  revealPassword?: boolean;
+}
+const { name, label, value = '', type = 'text', required = false, help, max, min, autocomplete, revealPassword = false } = Astro.props;
+const id = `${name}-${crypto.randomUUID()}`;
+---
+<div class="min-w-0">
+  <label for={id} class={labelStyle}>{label}</label>
+  {type === 'textarea' ? <textarea id={id} name={name} class={input} rows={4} required={required} maxlength={max} aria-describedby={help ? `${id}-help` : undefined}>{value}</textarea>
+    : <input id={id} name={name} class={input} type={type} value={value} required={required} maxlength={type !== 'number' ? max : undefined} minlength={type !== 'number' ? min : undefined} max={type === 'number' ? max : undefined} min={type === 'number' ? min : undefined} step={type === 'number' ? '1' : undefined} autocomplete={autocomplete} aria-describedby={help ? `${id}-help` : undefined} />}
+  {help && <p id={`${id}-help`} class:list={['mt-2', helpStyle]}>{help}</p>}
+  {revealPassword && <button type="button" class={textLink} data-toggle-password={id} aria-controls={id}>Mostrar contraseña</button>}
+</div>

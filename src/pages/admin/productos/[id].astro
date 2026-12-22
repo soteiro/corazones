@@ -1,0 +1,110 @@
+---
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import Field from '../../../components/admin/Field.astro';
+import FormStatus from '../../../components/admin/FormStatus.astro';
+import { checkbox, danger, disclosure, heading, help, input, label, notice, primary, textLink } from '../../../components/admin/ui';
+import { getProduct, listCategories, productImages, productTags } from '../../../lib/server/admin';
+const id = Astro.params.id!;
+const isNew = id === 'nuevo';
+const product = isNew ? null : await getProduct(Astro.locals, id);
+if (!isNew && !product) return Astro.redirect('/admin/productos', 303);
+const [categories, images, tags] = await Promise.all([
+  listCategories(Astro.locals),
+  isNew ? [] : productImages(Astro.locals, id),
+  isNew ? '' : productTags(Astro.locals, id),
+]);
+const newCategory = Astro.url.searchParams.get('categoria');
+const selectedCategory = !isNew ? product?.categoria_id : categories.find(category => category.id === newCategory)?.id;
+---
+<AdminLayout title={product ? `Editar ${product.nombre}` : 'Añadir producto'}>
+  <div class="max-w-2xl">
+    <a href="/admin/productos" class={textLink}>Volver a productos</a>
+    {!categories.length ? (
+      <div class="mt-4 space-y-4">
+        <p>Antes de añadir un producto, crea una categoría para agrupar tus tejidos.</p>
+        <a href="/admin/categorias?volver=producto" class={primary}>Crear categoría</a>
+      </div>
+    ) : (
+      <form method="post" data-api={`/api/admin/productos${isNew ? '' : `/${id}`}`} data-method={isNew ? 'POST' : 'PATCH'} data-redirect="/admin/productos?resultado=guardado" data-unsaved class="mt-4 space-y-7">
+        {isNew && selectedCategory && <p class={notice} data-page-feedback tabindex="-1">Categoría creada. Ya puedes añadir el producto.</p>}
+        <fieldset class="min-w-0 space-y-5">
+          <legend class:list={[heading, 'mb-3']}>Datos del producto</legend>
+          <Field name="nombre" label="Nombre del producto" value={product?.nombre} required max={150} />
+          <div class="grid gap-5 sm:grid-cols-2">
+            <Field name="precio" label="Precio en pesos chilenos" type="number" value={product?.precio} required min={0} max={1000000000} help="Por ejemplo, 25000." />
+            <div>
+              <label for="categoria_id" class={label}>Categoría</label>
+              <select id="categoria_id" name="categoria_id" class={input} required>
+                {categories.length > 1 && <option value="">Elige una categoría</option>}
+                {categories.map(category => <option value={category.id} selected={category.id === selectedCategory}>{category.titulo}</option>)}
+              </select>
+            </div>
+          </div>
+          <Field name="descripcion" label="Descripción (opcional)" type="textarea" value={product?.descripcion} max={10000} />
+        </fieldset>
+        <fieldset class="min-w-0 border-t border-marron/25 pt-3">
+          <legend class:list={[heading, 'pr-4']}>Fotos (opcional)</legend>
+          <p id="fotos-ayuda" class={help}>Puedes añadir hasta 12 fotos. La primera será la portada.</p>
+          <input type="hidden" name="imagenes" id="imagenes" value={images.map(image => image.id).join(',')} />
+          <ol id="photo-list" aria-label="Fotos del producto" class="grid gap-4 not-empty:mt-4 sm:grid-cols-2">
+            {images.map((image, index) => {
+              const name = image.alt || image.nombre_original;
+              return (
+                <li data-image-id={image.id} tabindex="-1" class="min-w-0 rounded-md border border-marron/25 bg-white p-3">
+                  <img src={`/api/admin/imagenes/${image.id}`} alt={name} class="aspect-square w-full rounded-md object-cover" width="240" height="240" />
+                  <p class="mt-2 text-base text-gris">{name}</p>
+                  <span data-photo-cover hidden={index !== 0} class="block text-base font-semibold text-gray-900">Portada</span>
+                  <div class="flex flex-wrap gap-x-4">
+                    <button type="button" data-cover hidden={index === 0} class={textLink} aria-label={`Usar como portada la foto ${name}`}>Usar como portada</button>
+                    <button type="button" data-remove-photo class={textLink} aria-label={`Quitar foto ${name}`}>Quitar foto</button>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+          <div class="mt-4">
+            <input type="file" id="photo-upload" accept="image/jpeg,image/png,image/webp" multiple class="peer sr-only" aria-describedby="fotos-ayuda" />
+            <label for="photo-upload" class:list={[disclosure, 'inline-flex items-center peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-turquesa peer-disabled:cursor-wait peer-disabled:opacity-60']}>Añadir fotos</label>
+          </div>
+          <p id="upload-status" role="status" class="mt-3 text-base font-medium empty:mt-0"></p>
+          <details class="mt-4">
+            <summary class={disclosure}>Describir las fotos antes de subirlas</summary>
+            <div class="mt-3"><Field name="foto_alt" label="Qué aparece en las fotos" max={500} help="La descripción ayuda a quienes no pueden verlas." /></div>
+          </details>
+        </fieldset>
+        <details>
+          <summary class={disclosure}>Más detalles del producto</summary>
+          <div class="mt-4 grid gap-5 sm:grid-cols-2">
+            <Field name="materiales" label="Materiales" value={product?.materiales} max={1000} />
+            <Field name="dimensiones" label="Medidas o talla" value={product?.dimensiones} max={500} />
+            <Field name="tiempo_elaboracion" label="Tiempo de elaboración" value={product?.tiempo_elaboracion} max={500} />
+            <Field name="etiquetas" label="Etiquetas" value={tags} max={1000} help="Sepáralas con comas. Ejemplo: lana, invierno." />
+          </div>
+        </details>
+        <fieldset class="min-w-0 space-y-4 border-t border-marron/25 pt-3">
+          <legend class:list={[heading, 'pr-4']}>En el catálogo</legend>
+          <div class="max-w-xs">
+            <label for="estado" class={label}>Disponibilidad</label>
+            <select id="estado" name="estado" class={input}>
+              {[['disponible', 'Disponible'], ['vendido', 'Vendido'], ['a-pedido', 'A pedido']].map(([value, name]) => <option value={value} selected={value === product?.estado}>{name}</option>)}
+            </select>
+          </div>
+          <label class="flex min-h-13 items-start gap-3 py-2">
+            <input type="checkbox" name="publicado" checked={Boolean(product?.publicado)} class:list={[checkbox, 'mt-1']} />
+            <span><span class="block font-semibold">Mostrar en el catálogo</span><span class={help}>Deja la casilla sin marcar para guardar un borrador.</span></span>
+          </label>
+          <label class="flex min-h-12 items-center gap-3">
+            <input type="checkbox" name="destacado" checked={Boolean(product?.destacado)} class={checkbox} /> Destacar en la página de inicio
+          </label>
+        </fieldset>
+        <div class="space-y-3 border-t border-marron/25 pt-4">
+          <FormStatus />
+          <button type="submit" class:list={[primary, 'w-full sm:w-auto']}>Guardar producto</button>
+        </div>
+        {!isNew && product && (
+          <button type="button" class={danger} data-delete={`/api/admin/productos/${id}`} data-delete-redirect="/admin/productos?resultado=eliminado" data-confirm={`¿Eliminar «${product.nombre}»? Esta acción no se puede deshacer.`}>Eliminar producto</button>
+        )}
+      </form>
+    )}
+  </div>
+</AdminLayout>

@@ -1,0 +1,10 @@
+export const input = 'mt-2 block min-h-13 w-full min-w-0 rounded-md border border-gris bg-white px-3 py-2 text-lg text-gray-900 placeholder:text-gris focus:border-turquesa focus:outline-turquesa disabled:bg-gray-100';
+export const label = 'block font-semibold';
+export const help = 'max-w-prose text-base leading-relaxed text-gris';
+export const heading = 'text-xl font-semibold leading-snug sm:text-2xl';
+export const primary = 'inline-flex min-h-13 items-center justify-center rounded-md bg-turquesa px-5 py-3 text-center font-semibold text-white outline-turquesa hover:bg-[#195761] disabled:cursor-wait disabled:bg-[#195761]';
+export const textLink = 'inline-flex min-h-12 items-center py-2 font-semibold text-turquesa underline underline-offset-4 hover:text-[#195761]';
+export const disclosure = 'min-h-13 cursor-pointer rounded-md border border-gris bg-white px-4 py-3 font-semibold text-turquesa hover:bg-lavanda/40';
+export const danger = 'inline-flex min-h-12 items-center justify-center rounded-md px-3 py-2 text-base font-semibold text-red-800 underline underline-offset-4 hover:bg-red-50 disabled:cursor-wait';
+export const checkbox = 'size-6 shrink-0 accent-turquesa';
+export const notice = 'rounded-md border border-verde bg-white p-4 text-base font-medium leading-relaxed text-gray-900';

@@ -1,0 +1,33 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import CategoryForm from '../../components/admin/CategoryForm.astro';
+import { disclosure, heading, help, notice } from '../../components/admin/ui';
+import { listCategories } from '../../lib/server/admin';
+const categories = await listCategories(Astro.locals);
+const returnToProduct = Astro.url.searchParams.get('volver') === 'producto';
+const result = Astro.url.searchParams.get('resultado');
+const message = result === 'guardada' ? 'Categoría guardada.' : result === 'eliminada' ? 'Categoría eliminada.' : undefined;
+---
+<AdminLayout title="Categorías">
+  <div class="max-w-2xl space-y-6">
+    {message && <p class={notice} data-page-feedback tabindex="-1">{message}</p>}
+    {categories.length === 0 && <p class={help}>Crea una categoría para agrupar tus productos. Por ejemplo, Gorros.</p>}
+    <details open={categories.length === 0 || returnToProduct}>
+      <summary class={disclosure}>Añadir categoría</summary>
+      <CategoryForm returnToProduct={returnToProduct} />
+    </details>
+    {categories.length > 0 && (
+      <section class="border-t border-marron/25 pt-6" aria-labelledby="categorias">
+        <h2 class={heading} id="categorias">Categorías del catálogo</h2>
+        <div class="mt-4 space-y-3">
+          {categories.map(category => (
+            <details>
+              <summary class={disclosure}>{category.titulo}</summary>
+              <CategoryForm category={category} />
+            </details>
+          ))}
+        </div>
+      </section>
+    )}
+  </div>
+</AdminLayout>

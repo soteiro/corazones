@@ -1,0 +1,117 @@
+---
+import { getConfiguracion } from "../lib/server/catalogo";
+import { getWhatsappUrl } from "../lib/catalogo";
+
+const config = await getConfiguracion(Astro.locals);
+const nombreSitio = config.nombreSitio;
+const descripcionSitio = config.descripcion;
+const emailContacto = config.email;
+const telefono = config.telefono;
+const direccion = config.direccion;
+const ubicacion = `${config.ciudad}, Chile`;
+const direccionAdicional = direccion && ![config.ciudad, ubicacion].some(texto =>
+  texto.localeCompare(direccion, "es-CL", { sensitivity: "base" }) === 0);
+const instagramUrl = config.instagram.url.startsWith("https://") ? config.instagram.url : "#";
+const whatsappUrl = getWhatsappUrl(config);
+---
+
+<footer class="bg-verde text-crudo pt-16 pb-8 wrap-anywhere">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="grid grid-cols-1 gap-12 mb-12 md:grid-cols-3">
+      <!-- Brand -->
+      <div class="col-span-1 md:col-span-1">
+        <span class="font-script text-3xl text-crudo mb-4 block"
+          >{nombreSitio}</span
+        >
+        <p class="text-sm text-crudo mb-6">
+          {descripcionSitio}
+        </p>
+        <div class="flex flex-wrap gap-2">
+          {
+            instagramUrl !== "#" && (
+              <a
+                href={instagramUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Visitar Instagram (abre una pestaña nueva)"
+                class="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full hover:text-white hover:bg-white/10 transition">
+                <i data-lucide="instagram" class="w-5 h-5" aria-hidden="true" />
+              </a>
+            )
+          }
+          {
+            whatsappUrl && (
+              <a
+                href={whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Contactar por WhatsApp (abre una pestaña nueva)"
+                class="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full hover:text-white hover:bg-white/10 transition">
+                <i data-lucide="message-circle" class="w-5 h-5" aria-hidden="true" />
+              </a>
+            )
+          }
+          {
+            emailContacto && (
+              <a
+                href={`mailto:${emailContacto}`}
+                aria-label="Enviar correo electrónico"
+                class="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full hover:text-white hover:bg-white/10 transition">
+                <i data-lucide="mail" class="w-5 h-5" aria-hidden="true" />
+              </a>
+            )
+          }
+        </div>
+      </div>
+
+      <!-- Links -->
+      <div>
+        <h4
+          class="font-serif text-lg mb-6 border-b border-turquesa/30 inline-block pb-2">
+          Explora
+        </h4>
+        <ul class="space-y-3 text-sm text-crudo">
+          <li>
+            <a href="/catalogo" class="hover:text-white transition"
+              >Catálogo</a>
+          </li>
+          <li>
+            <a href="/#historia" class="hover:text-white transition"
+              >Nuestra historia</a>
+          </li>
+        </ul>
+      </div>
+
+      <!-- Contact -->
+      <div>
+        <h4
+          class="font-serif text-lg mb-6 border-b border-turquesa/30 inline-block pb-2">
+          Contacto
+        </h4>
+        <ul class="space-y-3 text-sm text-crudo">
+          <li class="flex items-start gap-2">
+            <i data-lucide="map-pin" class="w-4 h-4 mt-1 shrink-0" aria-hidden="true"></i>
+            <span>{direccionAdicional && <>{direccion}<br /></>}{ubicacion}</span>
+          </li>
+          {emailContacto && <li class="flex items-center gap-2">
+            <i data-lucide="mail" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            {emailContacto}
+          </li>}
+          {telefono && <li class="flex items-center gap-2">
+            <i data-lucide="phone" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            {telefono}
+          </li>}
+        </ul>
+      </div>
+    </div>
+
+    <div
+      class="border-t border-white/10 pt-8 text-center text-xs text-crudo flex flex-col md:flex-row justify-between items-center gap-4">
+      <p>
+        &copy; {new Date().getFullYear()}
+        {nombreSitio}. Todos los derechos reservados.
+      </p>
+      <p class="mt-2 md:mt-0">Hecho con cariño en {ubicacion}.</p>
+    </div>
+  </div>
+</footer>

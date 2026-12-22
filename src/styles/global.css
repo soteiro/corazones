@@ -1,0 +1,31 @@
+@import "tailwindcss";
+
+@theme {
+  --color-crudo: #F9F7F2;
+  --color-lavanda: #E6E6FA;
+  --color-turquesa: #226F79;
+  --color-verde: #5D7052;
+  --color-marron: #8B5A2B;
+  --color-gris: #596674;
+}
+
+@layer base {
+  body {
+    background-color: var(--color-crudo);
+    background-image: url('https://www.transparenttextures.com/patterns/cream-paper.png');
+    overflow-wrap: break-word;
+  }
+
+  /* Component utilities must be able to set a cropped image's height. */
+  img,
+  video,
+  iframe {
+    max-width: 100%;
+    height: auto;
+  }
+
+  :focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 4px;
+  }
+}

@@ -1,0 +1,31 @@
+---
+import { getConfiguracion } from "../lib/server/catalogo";
+const { ciudad } = await getConfiguracion(Astro.locals);
+---
+
+<header class="relative min-h-[85svh] py-20 flex items-center justify-center bg-verde">
+    <!-- Background Image with Overlay -->
+    <div class="absolute inset-0 z-0 overflow-hidden">
+        <img src="https://images.unsplash.com/photo-1543851724-811c0393284a?q=80&w=1920&auto=format&fit=crop" alt="Tejido hecho a mano" class="w-full h-full object-cover">
+        <div class="absolute inset-0 bg-black/65"></div>
+    </div>
+
+    <!-- Content -->
+    <div class="relative z-10 min-w-0 w-full text-center px-4 max-w-4xl mx-auto fade-in-up">
+        <p class="font-script text-3xl md:text-5xl text-white mb-4 drop-shadow-md">Hecho a mano, punto a punto</p>
+        <h1 class="font-serif text-5xl md:text-7xl text-white font-bold mb-6 drop-shadow-lg tracking-tight leading-tight">
+            Tejidos con cariño <br> desde {ciudad}
+        </h1>
+        <p class="text-white/90 text-lg md:text-xl font-light mb-10 max-w-2xl mx-auto drop-shadow-md">
+            Prendas y accesorios tejidos a mano, listos para abrigarte todos los días. Explora el catálogo y consulta por tu favorito.
+        </p>
+        <div class="flex flex-col sm:flex-row gap-4 justify-center">
+            <a href="#coleccion" class="bg-turquesa text-white px-8 py-3 rounded-full font-serif italic hover:bg-white hover:text-turquesa transition duration-300 shadow-lg border-2 border-transparent hover:border-turquesa">
+                Ver catálogo
+            </a>
+            <a href="#historia" class="bg-black/30 text-white border-2 border-white px-8 py-3 rounded-full font-serif italic hover:bg-white hover:text-marron transition duration-300">
+                Conoce más
+            </a>
+        </div>
+    </div>
+</header>

@@ -1,0 +1,45 @@
+---
+import { getConfiguracion } from "../lib/server/catalogo";
+const { ciudad } = await getConfiguracion(Astro.locals);
+---
+
+<section class="py-16 bg-crudo relative" id="impacto">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-12 text-center">
+
+            <!-- Item 1 -->
+            <div class="group fade-in-up">
+                <div class="w-16 h-16 mx-auto bg-lavanda/40 rounded-full flex items-center justify-center mb-6 group-hover:bg-turquesa/20 transition duration-300">
+                    <i data-lucide="heart-handshake" class="w-8 h-8 text-marron" aria-hidden="true"></i>
+                </div>
+                <h3 class="font-serif text-xl font-bold text-verde mb-3">Hecho a mano</h3>
+                <p class="text-sm text-gris leading-relaxed px-4">
+                    Cada prenda está tejida con paciencia y dedicación, cuidando los detalles en cada terminación.
+                </p>
+            </div>
+
+            <!-- Item 2 -->
+            <div class="group fade-in-up" style="transition-delay: 100ms;">
+                <div class="w-16 h-16 mx-auto bg-lavanda/40 rounded-full flex items-center justify-center mb-6 group-hover:bg-turquesa/20 transition duration-300">
+                    <i data-lucide="sparkles" class="w-8 h-8 text-marron" aria-hidden="true"></i>
+                </div>
+                <h3 class="font-serif text-xl font-bold text-verde mb-3">Piezas listas y únicas</h3>
+                <p class="text-sm text-gris leading-relaxed px-4">
+                    Cada tejido se elabora de a uno, por eso las piezas disponibles tienen su propio estilo y combinación.
+                </p>
+            </div>
+
+            <!-- Item 3 -->
+            <div class="group fade-in-up" style="transition-delay: 200ms;">
+                <div class="w-16 h-16 mx-auto bg-lavanda/40 rounded-full flex items-center justify-center mb-6 group-hover:bg-turquesa/20 transition duration-300">
+                    <i data-lucide="message-circle" class="w-8 h-8 text-marron" aria-hidden="true"></i>
+                </div>
+                <h3 class="font-serif text-xl font-bold text-verde mb-3">Trato directo</h3>
+                <p class="text-sm text-gris leading-relaxed px-4">
+                    Si te interesa algún tejido o tienes dudas sobre medidas y entrega en {ciudad}, puedes consultar directamente.
+                </p>
+            </div>
+
+        </div>
+    </div>
+</section>

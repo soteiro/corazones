@@ -1,0 +1,61 @@
+---
+import ProductCard from "./ProductCard.astro";
+import { getConfiguracion, listProductos } from "../lib/server/catalogo";
+import { getDatabase } from "../lib/server/cloudflare";
+import { formatPrecio, mediaUrl, getWhatsappUrl as buildWhatsappUrl } from "../lib/catalogo";
+
+const [productos, config] = await Promise.all([
+  listProductos(getDatabase(Astro.locals), { destacados: true, limite: 4 }),
+  getConfiguracion(Astro.locals),
+]);
+const getWhatsappUrl = (nombreProducto: string) => buildWhatsappUrl(config, nombreProducto);
+---
+
+<section class="py-24 bg-crudo relative" id="coleccion">
+  <div class="text-center max-w-3xl mx-auto mb-16 fade-in-up">
+    <span class="font-script text-3xl text-verde">Destacados</span>
+    <h2 class="font-serif text-4xl text-marron mt-2">Tejidos de la colección</h2>
+    <p class="text-gris mt-4">
+      Piezas hechas a mano con dedicación, pensadas para acompañar el frío del sur.
+    </p>
+  </div>
+
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    {
+      productos.length > 0 ? (
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
+          {productos.map((producto) => {
+            const imageSrc = producto.imagen ? mediaUrl(producto.imagen.id) : null;
+            return (
+              <ProductCard
+                image={imageSrc}
+                imageAlt={producto.imagen?.alt || producto.nombre}
+                title={producto.nombre}
+                description={
+                  producto.descripcion?.substring(0, 50) +
+                    (producto.descripcion?.length > 50 ? "..." : "") || ""
+                }
+                price={formatPrecio(producto.precio)}
+                whatsappUrl={getWhatsappUrl(producto.nombre)}
+              />
+            );
+          })}
+        </div>
+      ) : (
+        <div class="text-center py-12">
+          <p class="text-gris">
+            Próximamente agregaremos tejidos destacados.
+          </p>
+        </div>
+      )
+    }
+
+    <div class="mt-16 text-center">
+      <a
+        href="/catalogo"
+        class="inline-block border border-marron text-marron px-10 py-3 rounded-full hover:bg-marron hover:text-white transition duration-300 font-serif"
+        >Ver todo el catálogo</a
+      >
+    </div>
+  </div>
+</section>

@@ -1,0 +1,79 @@
+---
+import Footer from '@/components/Footer.astro';
+import Header from '@/components/Header.astro';
+import PromoBar from '@/components/PromoBar.astro';
+import WhatsappButton from '@/components/WhatsappButton.astro';	
+import '@styles/global.css';
+import { getConfiguracion } from '../lib/server/catalogo';
+import { mediaUrl } from '../lib/catalogo';
+
+interface Props {
+	title?: string;
+	description?: string;
+}
+
+const config = await getConfiguracion(Astro.locals);
+const {
+	title = `Tejidos artesanales en ${config.ciudad}`,
+	description = `Descubre los tejidos hechos a mano de ${config.nombreSitio} en ${config.ciudad}, Chile. Explora el catálogo de la colección.`,
+} = Astro.props;
+const pageTitle = title === config.nombreSitio ? title : `${title} | ${config.nombreSitio}`;
+const pathname = Astro.url.pathname.replace(/\/+$/, '') || '/';
+const canonical = new URL(pathname, Astro.site ?? Astro.url.origin);
+const logo = config.logo ? new URL(mediaUrl(config.logo.id), canonical).href : undefined;
+const organization = {
+	'@context': 'https://schema.org',
+	'@type': 'Organization',
+	name: config.nombreSitio,
+	url: canonical.href,
+	description: config.descripcion || description,
+	logo,
+	email: config.email || undefined,
+	telephone: config.telefono || undefined,
+	address: {
+		'@type': 'PostalAddress',
+		addressLocality: config.ciudad,
+		addressCountry: 'CL',
+	},
+	sameAs: config.instagram.url ? [config.instagram.url] : undefined,
+};
+---
+
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<meta name="description" content={description}>
+	<title>{pageTitle}</title>
+	<link rel="canonical" href={canonical.href}>
+	<meta property="og:type" content="website">
+	<meta property="og:locale" content="es_CL">
+	<meta property="og:site_name" content={config.nombreSitio}>
+	<meta property="og:title" content={pageTitle}>
+	<meta property="og:description" content={description}>
+	<meta property="og:url" content={canonical.href}>
+	{logo && <meta property="og:image" content={logo}>}
+	{pathname === '/' && <script type="application/ld+json" is:inline set:html={JSON.stringify(organization).replace(/</g, '\\u003c')} />}
+	<link rel="icon" href={config.favicon ? mediaUrl(config.favicon.id) : '/favicon.svg'}>
+	
+	<!-- Fuentes locales -->
+	<link rel="stylesheet" href="/fonts/fonts-local.css">
+	
+	<!-- Lucide Icons local -->
+	<script src="/lucide/lucide.min.js" defer></script>
+</head>
+<body class="font-sans text-brand-text antialiased bg-brand-crudo bg-texture">
+	<PromoBar />
+	<Header />
+	<WhatsappButton />
+	<slot />
+	<Footer />
+	<script>
+		// Initialize Lucide Icons
+		document.addEventListener('DOMContentLoaded', () => {
+			window.lucide?.createIcons();
+		});
+	</script>
+</body>
+</html>
