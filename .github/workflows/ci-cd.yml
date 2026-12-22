@@ -1,0 +1,171 @@
+name: CI/CD
+
+on:
+  push:
+    branches:
+      - qa
+      - main
+  pull_request:
+    branches:
+      - qa
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  ASTRO_TELEMETRY_DISABLED: "1"
+  CLOUDFLARE_TELEMETRY_DISABLED: "1"
+
+jobs:
+  verify:
+    name: Check & integration tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Type and Astro check
+        run: pnpm check
+
+      - name: Admin integration tests
+        run: pnpm test:admin
+
+  deploy-qa:
+    name: Deploy to QA
+    needs: verify
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/qa'
+    runs-on: ubuntu-latest
+    environment: qa
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_D1_ID_QA: ${{ vars.CLOUDFLARE_D1_ID_QA || vars.CLOUDFLARE_D1_ID || secrets.CLOUDFLARE_D1_ID_QA || secrets.CLOUDFLARE_D1_ID }}
+      AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
+    steps:
+      - name: Validate Cloudflare configuration
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::Falta el secret CLOUDFLARE_API_TOKEN."
+            exit 1
+          fi
+          if [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Falta el secret CLOUDFLARE_ACCOUNT_ID."
+            exit 1
+          fi
+          if [ -z "$CLOUDFLARE_D1_ID_QA" ]; then
+            echo "::error::Falta CLOUDFLARE_D1_ID_QA (o CLOUDFLARE_D1_ID en el environment qa)."
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Apply D1 migrations (QA)
+        run: pnpm db:migrate:qa
+
+      - name: Build for QA
+        run: pnpm build:qa
+
+      - name: Deploy Worker (QA)
+        run: |
+          SECRETS_FILE=""
+          cleanup() { [ -n "$SECRETS_FILE" ] && rm -f "$SECRETS_FILE"; }
+          trap cleanup EXIT
+          if [ -n "$AUTH_SECRET" ]; then
+            SECRETS_FILE="$RUNNER_TEMP/cf-secrets.json"
+            node -e 'require("node:fs").writeFileSync(process.argv[1], JSON.stringify({ AUTH_SECRET: process.env.AUTH_SECRET }), { mode: 0o600 })' "$SECRETS_FILE"
+            pnpm exec cf deploy --prebuilt --mode qa --secrets-file "$SECRETS_FILE" --force
+          else
+            pnpm exec cf deploy --prebuilt --mode qa --force
+          fi
+
+  deploy-production:
+    name: Deploy to Production
+    needs: verify
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_D1_ID: ${{ vars.CLOUDFLARE_D1_ID || secrets.CLOUDFLARE_D1_ID }}
+      AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
+    steps:
+      - name: Validate Cloudflare configuration
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::Falta el secret CLOUDFLARE_API_TOKEN."
+            exit 1
+          fi
+          if [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Falta el secret CLOUDFLARE_ACCOUNT_ID."
+            exit 1
+          fi
+          if [ -z "$CLOUDFLARE_D1_ID" ]; then
+            echo "::error::Falta CLOUDFLARE_D1_ID (variable o secret en el environment production)."
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Apply D1 migrations (Production)
+        run: pnpm db:migrate:remote
+
+      - name: Build for Production
+        run: pnpm build
+
+      - name: Deploy Worker (Production)
+        run: |
+          SECRETS_FILE=""
+          cleanup() { [ -n "$SECRETS_FILE" ] && rm -f "$SECRETS_FILE"; }
+          trap cleanup EXIT
+          if [ -n "$AUTH_SECRET" ]; then
+            SECRETS_FILE="$RUNNER_TEMP/cf-secrets.json"
+            node -e 'require("node:fs").writeFileSync(process.argv[1], JSON.stringify({ AUTH_SECRET: process.env.AUTH_SECRET }), { mode: 0o600 })' "$SECRETS_FILE"
+            pnpm exec cf deploy --prebuilt --secrets-file "$SECRETS_FILE" --force
+          else
+            pnpm exec cf deploy --prebuilt --force
+          fi

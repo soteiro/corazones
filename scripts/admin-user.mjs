@@ -10,6 +10,7 @@ import { getDatabaseId, projectRoot } from './cloudflare-db.mjs';
 
 const { values, positionals } = parseArgs({ options: {
   email: { type: 'string' }, nombre: { type: 'string' }, remote: { type: 'boolean', default: false },
+  mode: { type: 'string' },
   'password-stdin': { type: 'boolean', default: false },
   database: { type: 'string' },
   'persist-to': { type: 'string' },
@@ -46,12 +47,14 @@ const batch = action === 'create'
       { sql: 'UPDATE usuarios SET password_hash=? WHERE email=? AND activo=1', params: [hash, email] },
       { sql: 'UPDATE sesiones SET revocada=1 WHERE usuario_id IN (SELECT id FROM usuarios WHERE email=?)', params: [email] },
     ];
-const databaseId = values.database || await getDatabaseId();
+const mode = values.mode || (values.remote ? 'production' : 'development');
+const databaseId = values.database || await getDatabaseId({ mode, remote: values.remote });
 const directory = await mkdtemp(join(tmpdir(), 'corazones-admin-'));
 try {
   const file = join(directory, 'usuario.json');
   await writeFile(file, JSON.stringify({ batch }), { mode: 0o600 });
   const args = ['exec', 'cf', 'd1', 'raw', databaseId, '--quiet', '--body:file', file];
+  if (values.mode) args.push('--mode', values.mode);
   if (!values.remote) args.push('--local');
   if (values['persist-to']) args.push('--persist-to', values['persist-to']);
   const result = spawnSync('pnpm', args, { cwd: projectRoot, encoding: 'utf8', env: { ...process.env, CLOUDFLARE_TELEMETRY_DISABLED: '1' } });

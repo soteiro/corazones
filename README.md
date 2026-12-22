@@ -92,47 +92,55 @@ El panel `/admin` y las escrituras `/api/admin/*` requieren autenticación. Hay
 subida de fotos, ajuste a WebP en el navegador, selección de portada y edición de
 productos/categorías/contactos. Las fotos privadas se sirven por ruta protegida.
 
-## Crear recursos en Cloudflare
+## Crear recursos en Cloudflare y CI/CD
 
-Los siguientes comandos se ejecutan una vez para preparar el entorno remoto:
+El proyecto separa entornos mediante `--mode` en `cloudflare.config.ts`:
+
+| Entorno | Rama | Worker | Base D1 | Bucket R2 |
+| --- | --- | --- | --- | --- |
+| QA | `qa` | `corazones-abrigados-qa` | `corazones-abrigados-qa` | `corazones-abrigados-media-qa` |
+| Producción | `main` | `corazones-abrigados` | `corazones-abrigados` | `corazones-abrigados-media` |
+
+Los siguientes comandos se ejecutan una vez por entorno (ejemplo para QA; omitir
+el sufijo `-qa` y `--mode qa` para producción):
 
 ```sh
 pnpm exec cf auth login
-pnpm exec cf d1 create --name corazones-abrigados
-pnpm exec cf r2 buckets create --name corazones-abrigados-media
+pnpm exec cf d1 create --name corazones-abrigados-qa
+pnpm exec cf r2 buckets create --name corazones-abrigados-media-qa
 ```
 
-Copiar el `id` (UUID) que devuelve D1 en `cloudflare.config.ts`. El ID
+Guardar el UUID que devuelve D1 en `CLOUDFLARE_D1_ID_QA` (para QA) o
+`CLOUDFLARE_D1_ID` (para producción). El ID
 `00000000-0000-4000-8000-000000000000` es sólo un marcador local (UUID v4).
-Revisar también el nombre del Worker y del bucket si se eligieron otros.
 
-Aplicar el esquema y publicar:
+### Despliegue automático con GitHub Actions
+
+El flujo [`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml) ejecuta
+`pnpm check` y `pnpm test:admin` en cada PR y push a `qa` o `main`. Cuando
+pasan las pruebas en un push:
+
+- Rama `qa` (environment `qa`): aplica migraciones (`pnpm db:migrate:qa`),
+  compila (`pnpm build:qa`) y despliega el Worker `corazones-abrigados-qa`.
+- Rama `main` (environment `production`): aplica migraciones
+  (`pnpm db:migrate:remote`), compila (`pnpm build`) y despliega
+  `corazones-abrigados`.
+
+Secrets/variables en GitHub (por environment `qa` / `production` o a nivel de repositorio):
+
+- `CLOUDFLARE_API_TOKEN` (secret)
+- `CLOUDFLARE_ACCOUNT_ID` (secret)
+- `CLOUDFLARE_D1_ID` (variable o secret en cada environment; en QA también se acepta `CLOUDFLARE_D1_ID_QA`)
+- `AUTH_SECRET` (secret opcional por environment; si se define, se sube con `--secrets-file` en el despliegue)
+
+Despliegue manual equivalente (ejemplo QA):
 
 ```sh
-pnpm db:migrate:remote
-pnpm exec cf workers secrets update AUTH_SECRET --worker corazones-abrigados --type secret_text
-pnpm admin:user create --email tu-correo@ejemplo.cl --nombre "Tu nombre" --remote
-pnpm check
-pnpm deploy
+CLOUDFLARE_D1_ID_QA=<uuid-d1-qa> pnpm db:migrate:qa
+CLOUDFLARE_D1_ID_QA=<uuid-d1-qa> pnpm deploy:qa
+pnpm exec cf workers secrets update AUTH_SECRET --worker corazones-abrigados-qa --type secret_text
+CLOUDFLARE_D1_ID_QA=<uuid-d1-qa> pnpm admin:user create --email tu-correo@ejemplo.cl --nombre "Tu nombre" --remote --mode qa
 ```
-
-Estos comandos de creación/publicación no se ejecutan al instalar, compilar ni
-aplicar las migraciones locales.
-
-Para conectar el repositorio con Workers Builds:
-
-| Ajuste | Valor |
-| --- | --- |
-| Directorio raíz | `/` (raíz del repositorio) |
-| Comando de build | `pnpm check && pnpm build` |
-| Comando de despliegue | `pnpm exec cf deploy --prebuilt` |
-
-Crear D1 y R2, configurar el ID y aplicar las migraciones remotas antes de servir
-tráfico. No se necesitan `DATABASE_URL`, claves S3 ni variables públicas para
-usar los bindings.
-
-Si se usa un CI externo con token, guardar `CLOUDFLARE_API_TOKEN` y
-`CLOUDFLARE_ACCOUNT_ID` en los secretos de ese CI.
 
 Referencias: [Astro en Cloudflare](https://docs.astro.build/en/guides/integrations-guide/cloudflare/),
 [migraciones D1](https://developers.cloudflare.com/d1/reference/migrations/) y
