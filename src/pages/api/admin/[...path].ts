@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
 import { requireUser } from '../../../lib/server/auth';
 import { getDatabase, getMediaBucket } from '../../../lib/server/cloudflare';
-import { getProduct, getSettings, listCategories, listProducts, listUsers, productImages, productNameExists, saveCategory, saveProduct, saveSettings, saveUser, uploadImage } from '../../../lib/server/admin';
+import { categoryNameExists, getProduct, getSettings, listCategories, listProducts, listUsers, productImages, productNameExists, saveCategory, saveProduct, saveSettings, saveUser, uploadImage } from '../../../lib/server/admin';
 import { failure, HttpError, json, readBody, readJson } from '../../../lib/server/http';
 
 const handle: APIRoute = async context => {
@@ -27,7 +27,14 @@ const handle: APIRoute = async context => {
         if (!product) throw new HttpError(404, 'El producto ya no existe.');
         return json({ ...product, imagenes: await productImages(context.locals, id) });
       }
-      if (resource === 'categorias' && !id) return json(await listCategories(context.locals));
+      if (resource === 'categorias' && !id) {
+        const checkName = context.url.searchParams.get('verificar_nombre');
+        if (checkName !== null) {
+          const exclude = context.url.searchParams.get('excluir') || undefined;
+          return json({ existe: await categoryNameExists(context.locals, checkName, exclude) });
+        }
+        return json(await listCategories(context.locals));
+      }
       if (resource === 'usuarios' && !id) return json(await listUsers(context.locals));
       if (resource === 'configuracion' && !id) return json(await getSettings(context.locals));
       if (resource === 'roles' && !id) return json((await db.prepare('SELECT * FROM roles').all()).results);

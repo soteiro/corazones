@@ -1,33 +1,102 @@
 ---
 import AdminLayout from '../../layouts/AdminLayout.astro';
 import CategoryForm from '../../components/admin/CategoryForm.astro';
-import { card, heading, help, notice, subtleCard } from '../../components/admin/ui';
+import { badgeMuted, badgeNeutral, card, danger, heading, help, notice, secondary, subtleCard } from '../../components/admin/ui';
 import { listCategories } from '../../lib/server/admin';
 const categories = await listCategories(Astro.locals);
 const returnToProduct = Astro.url.searchParams.get('volver') === 'producto';
 const result = Astro.url.searchParams.get('resultado');
 const message = result === 'guardada' ? 'Categoría guardada.' : result === 'eliminada' ? 'Categoría eliminada.' : undefined;
+const iconButton = 'inline-flex size-11 items-center justify-center rounded-lg border border-marron/25 bg-white text-marron transition hover:border-marron/50 hover:bg-crudo disabled:cursor-not-allowed disabled:opacity-35';
 ---
-<AdminLayout title="Categorías">
-  <div class="max-w-2xl space-y-10">
+<AdminLayout title="Categorías" description="Agrupa tus tejidos para que sea fácil encontrarlos en el catálogo.">
+  <div class="max-w-3xl space-y-8">
     {message && <p class={notice} data-page-feedback tabindex="-1">{message}</p>}
+
     <section aria-labelledby="nueva-categoria" class={card}>
       <h2 id="nueva-categoria" class:list={[heading, 'pb-4 border-b border-marron/15']}>Añadir categoría</h2>
-      {categories.length === 0 && <p class:list={[help, 'mt-4']}>Crea una categoría para agrupar tus productos. Por ejemplo, Gorros.</p>}
       <CategoryForm returnToProduct={returnToProduct} />
     </section>
-    {categories.length > 0 && (
-      <section class="border-t border-marron/20 pt-8" aria-labelledby="categorias">
-        <h2 class={heading} id="categorias">Categorías del catálogo ({categories.length})</h2>
-        <div class="mt-5 space-y-5">
-          {categories.map(category => (
-            <article class={subtleCard}>
-              <h3 class="pb-3 border-b border-marron/15 text-lg font-semibold text-marron">{category.titulo}</h3>
-              <CategoryForm category={category} />
-            </article>
-          ))}
+
+    {categories.length > 0 ? (
+      <section class={card} aria-labelledby="categorias">
+        <div class="flex flex-wrap items-baseline justify-between gap-2 pb-4 border-b border-marron/15">
+          <h2 class={heading} id="categorias">Categorías del catálogo ({categories.length})</h2>
+          <p class="text-sm text-gris">Usa las flechas para cambiar el orden.</p>
         </div>
+        <p data-category-list-status role="alert" tabindex="-1" class="mt-4 rounded-xl border border-red-800/40 bg-red-50 p-4 text-base font-medium text-red-900 empty:hidden"></p>
+        <ul class="divide-y divide-marron/15">
+          {categories.map((category, index) => {
+            const countLabel = category.productos_count === 0
+              ? 'Vacía'
+              : category.productos_count === 1
+                ? '1 producto'
+                : `${category.productos_count} productos`;
+            return (
+              <li class="py-4 first:pt-4 last:pb-0" data-category-row={category.id}>
+                <div class="flex flex-wrap items-center justify-between gap-3" data-category-view={category.id}>
+                  <div class="flex min-w-0 flex-wrap items-center gap-2.5">
+                    <span class="text-lg font-semibold text-gray-900">{category.titulo}</span>
+                    <span class={category.productos_count > 0 ? badgeNeutral : badgeMuted}>{countLabel}</span>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      class={iconButton}
+                      data-move-category={category.id}
+                      data-move-direction="arriba"
+                      disabled={index === 0}
+                      aria-label={`Subir categoría ${category.titulo}`}
+                      title="Subir"
+                    >
+                      <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="m18 15-6-6-6 6" />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      class={iconButton}
+                      data-move-category={category.id}
+                      data-move-direction="abajo"
+                      disabled={index === categories.length - 1}
+                      aria-label={`Bajar categoría ${category.titulo}`}
+                      title="Bajar"
+                    >
+                      <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="m6 9 6 6 6-6" />
+                      </svg>
+                    </button>
+                    <button type="button" class={secondary} data-toggle-edit-category={category.id}>Editar</button>
+                    {category.productos_count === 0 ? (
+                      <button
+                        type="button"
+                        class={danger}
+                        data-delete={`/api/admin/categorias/${category.id}`}
+                        data-delete-redirect="/admin/categorias?resultado=eliminada"
+                        data-confirm={`¿Eliminar la categoría «${category.titulo}»?`}
+                      >Eliminar</button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled
+                        class="inline-flex min-h-12 cursor-not-allowed items-center justify-center rounded-lg border border-gray-200 bg-gray-100 px-3.5 py-2 text-sm font-semibold text-gray-500"
+                        title="Cambia o elimina los productos de esta categoría antes de borrarla."
+                      >En uso</button>
+                    )}
+                  </div>
+                </div>
+                <div hidden data-category-edit={category.id} class="rounded-lg bg-crudo/70 p-4">
+                  <CategoryForm category={category} />
+                </div>
+              </li>
+            );
+          })}
+        </ul>
       </section>
+    ) : (
+      <div class={subtleCard}>
+        <p class={help}>Todavía no hay categorías. Crea la primera arriba (por ejemplo: Gorros, Bufandas o Mantas).</p>
+      </div>
     )}
   </div>
 </AdminLayout>

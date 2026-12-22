@@ -186,6 +186,19 @@ export default {
     assert.equal(selfCheck.existe, false);
     const freshCheck = await (await admin.request('/api/admin/productos?verificar_nombre=Bufanda%20nueva')).json();
     assert.equal(freshCheck.existe, false);
+
+    const catExists = await (await admin.request('/api/admin/categorias?verificar_nombre=GORROS%20%20DE%20LANA')).json();
+    assert.equal(catExists.existe, true);
+    const catSelf = await (await admin.request(`/api/admin/categorias?verificar_nombre=Gorros%20de%20lana&excluir=${categoryId}`)).json();
+    assert.equal(catSelf.existe, false);
+
+    const beforeOrder = (await (await admin.request('/api/admin/categorias')).json()).map(c => c.id);
+    const lastId = beforeOrder[beforeOrder.length - 1];
+    assert.equal((await admin.request(`/api/admin/categorias/${lastId}`, { method: 'PATCH', data: { mover: 'arriba' } })).status, 200);
+    const afterOrder = (await (await admin.request('/api/admin/categorias')).json()).map(c => c.id);
+    assert.equal(afterOrder[beforeOrder.length - 2], lastId);
+    const withCount = (await (await admin.request('/api/admin/categorias')).json()).find(c => c.id === categoryId);
+    assert.equal(withCount.productos_count, 1);
   });
   await check('configuración chilena y rastreo del sitio público', async () => {
     const site = await (await admin.request('/api/admin/configuracion')).json();

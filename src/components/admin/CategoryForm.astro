@@ -1,7 +1,6 @@
 ---
-import Field from './Field.astro';
 import FormStatus from './FormStatus.astro';
-import { danger, primary } from './ui';
+import { input, label, primary, secondary } from './ui';
 import type { AdminCategory } from '../../lib/server/admin';
 
 interface Props {
@@ -10,18 +9,41 @@ interface Props {
 }
 const { category, returnToProduct = false } = Astro.props;
 const api = category ? `/api/admin/categorias/${category.id}` : '/api/admin/categorias';
+const inputId = category ? `cat-titulo-${category.id}` : 'cat-titulo-nueva';
 ---
-<form method="post" data-api={api} data-method={category ? 'PATCH' : 'POST'} data-redirect={returnToProduct ? '/admin/productos/nuevo' : '/admin/categorias?resultado=guardada'} data-redirect-id-param={returnToProduct ? 'categoria' : undefined} class="mt-4 space-y-4">
-  <Field name="titulo" label="Nombre de la categoría" value={category?.titulo} required max={150} />
-  <div class="grid gap-4 sm:grid-cols-2">
-    <Field name="descripcion" label="Descripción (opcional)" value={category?.descripcion} max={2000} />
-    <Field name="orden" label="Orden en el catálogo" type="number" value={category?.orden ?? 0} min={0} max={1000000000} help="Los números más bajos aparecen primero." />
+<form
+  method="post"
+  data-api={api}
+  data-method={category ? 'PATCH' : 'POST'}
+  data-redirect={returnToProduct ? '/admin/productos/nuevo' : '/admin/categorias?resultado=guardada'}
+  data-redirect-id-param={returnToProduct ? 'categoria' : undefined}
+  data-check-name-endpoint="/api/admin/categorias"
+  data-check-name-field="titulo"
+  data-check-name-exclude={category?.id ?? ''}
+  data-check-name-error="Ya existe una categoría con ese nombre. Usa un nombre distinto."
+  class={category ? 'space-y-3' : 'mt-4 space-y-3'}
+>
+  <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
+    <div class="min-w-0 flex-1">
+      <label for={inputId} class={label}>{category ? 'Nuevo nombre' : 'Nombre de la categoría'}</label>
+      <input
+        id={inputId}
+        name="titulo"
+        type="text"
+        value={category?.titulo ?? ''}
+        placeholder={category ? undefined : 'Por ejemplo: Gorros, Bufandas, Mantas'}
+        required
+        maxlength={150}
+        class={input}
+      />
+    </div>
+    <div class="flex flex-wrap gap-2 sm:shrink-0">
+      <button class:list={[primary, 'w-full sm:w-auto']} type="submit">{category ? 'Guardar' : 'Añadir categoría'}</button>
+      {category && (
+        <button class={secondary} type="button" data-cancel-edit-category={category.id}>Cancelar</button>
+      )}
+    </div>
   </div>
+  <p data-name-error role="alert" class="rounded-lg border border-red-800/40 bg-red-50 px-3.5 py-2.5 text-base font-medium text-red-900 empty:hidden"></p>
   <FormStatus />
-  <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
-    <button class={primary} type="submit">{category ? 'Guardar categoría' : 'Crear categoría'}</button>
-    {category && (
-      <button class={danger} type="button" data-delete={api} data-delete-redirect="/admin/categorias?resultado=eliminada" data-confirm={`¿Eliminar «${category.titulo}»? Puedes hacerlo si la categoría está vacía.`}>Eliminar categoría</button>
-    )}
-  </div>
 </form>

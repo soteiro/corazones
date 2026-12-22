@@ -1,4 +1,4 @@
-import { textLink } from '../components/admin/ui';
+import { badgeSuccess, badgeWarning } from '../components/admin/ui';
 
 const dirtyForms = new Set<HTMLFormElement>();
 let uploading = false;
@@ -34,68 +34,156 @@ async function api(path: string, method: string, body?: BodyInit, json = false):
   if (!response.ok) throw new Error(typeof result.error === 'string' ? result.error : 'No se pudo guardar. Inténtalo de nuevo.');
   return result;
 }
-const productNameForm = document.querySelector<HTMLFormElement>('form[data-check-product-name]');
-const productNameInput = productNameForm?.querySelector<HTMLInputElement>('input[name=nombre]') ?? null;
-const productNameError = productNameForm?.querySelector<HTMLElement>('[data-product-name-error]') ?? null;
-let productNameDuplicate = false;
-let productNameController: AbortController | null = null;
-let productNameTimer: number | undefined;
-let lastCheckedName = '';
 
-function setProductNameDuplicate(duplicate: boolean) {
-  productNameDuplicate = duplicate;
-  if (!productNameInput || !productNameError) return;
-  productNameError.textContent = duplicate
-    ? 'Ya existe un producto con ese nombre. Usa un nombre distinto.'
-    : '';
-  productNameInput.setAttribute('aria-invalid', duplicate ? 'true' : 'false');
-  productNameInput.classList.toggle('border-red-800', duplicate);
+// Verificación en vivo contra D1 para nombres duplicados (productos y categorías)
+interface NameChecker {
+  check: (force?: boolean) => Promise<boolean>;
+  input: HTMLInputElement;
+  errorMessage: string;
 }
+const nameCheckers = new WeakMap<HTMLFormElement, NameChecker>();
 
-async function checkProductName(force = false): Promise<boolean> {
-  if (!productNameForm || !productNameInput) return false;
-  const value = productNameInput.value.trim();
-  if (!value) {
-    lastCheckedName = '';
-    setProductNameDuplicate(false);
-    return false;
-  }
-  if (!force && value === lastCheckedName) return productNameDuplicate;
-  productNameController?.abort();
-  productNameController = new AbortController();
-  const params = new URLSearchParams({ verificar_nombre: value });
-  const excludeId = productNameForm.dataset.checkProductName;
-  if (excludeId) params.set('excluir', excludeId);
-  try {
-    const response = await fetch(`/api/admin/productos?${params}`, {
-      credentials: 'same-origin',
-      signal: productNameController.signal,
-    });
-    if (!response.ok) return false;
-    const result: unknown = await response.json();
-    const exists = typeof result === 'object' && result !== null && 'existe' in result && result.existe === true;
-    lastCheckedName = value;
-    setProductNameDuplicate(exists);
-    return exists;
-  } catch (error) {
-    if (error instanceof DOMException && error.name === 'AbortError') return productNameDuplicate;
-    return false;
-  }
-}
+for (const form of document.querySelectorAll<HTMLFormElement>('form[data-check-name-endpoint]')) {
+  const endpoint = form.dataset.checkNameEndpoint!;
+  const fieldName = form.dataset.checkNameField || 'nombre';
+  const excludeId = form.dataset.checkNameExclude || '';
+  const errorMessage = form.dataset.checkNameError || 'Ese nombre ya existe. Usa un nombre distinto.';
+  const nameInput = form.querySelector<HTMLInputElement>(`input[name=${fieldName}]`);
+  const nameError = form.querySelector<HTMLElement>('[data-name-error]');
+  if (!nameInput || !nameError) continue;
 
-if (productNameInput) {
-  productNameInput.addEventListener('input', () => {
-    window.clearTimeout(productNameTimer);
-    if (!productNameInput.value.trim()) {
-      lastCheckedName = '';
-      setProductNameDuplicate(false);
+  let isDuplicate = false;
+  let controller: AbortController | null = null;
+  let timer: number | undefined;
+  let lastChecked = '';
+
+  const setDuplicate = (duplicate: boolean) => {
+    isDuplicate = duplicate;
+    nameError.textContent = duplicate ? errorMessage : '';
+    nameInput.setAttribute('aria-invalid', duplicate ? 'true' : 'false');
+    nameInput.classList.toggle('border-red-800', duplicate);
+  };
+
+  const check = async (force = false): Promise<boolean> => {
+    const value = nameInput.value.trim();
+    if (!value) {
+      lastChecked = '';
+      setDuplicate(false);
+      return false;
+    }
+    if (!force && value === lastChecked) return isDuplicate;
+    controller?.abort();
+    controller = new AbortController();
+    const params = new URLSearchParams({ verificar_nombre: value });
+    if (excludeId) params.set('excluir', excludeId);
+    try {
+      const response = await fetch(`${endpoint}?${params}`, {
+        credentials: 'same-origin',
+        signal: controller.signal,
+      });
+      if (!response.ok) return false;
+      const result: unknown = await response.json();
+      const exists = typeof result === 'object' && result !== null && 'existe' in result && result.existe === true;
+      lastChecked = value;
+      setDuplicate(exists);
+      return exists;
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return isDuplicate;
+      return false;
+    }
+  };
+
+  nameInput.addEventListener('input', () => {
+    window.clearTimeout(timer);
+    if (!nameInput.value.trim()) {
+      lastChecked = '';
+      setDuplicate(false);
       return;
     }
-    productNameTimer = window.setTimeout(() => { void checkProductName(); }, 300);
+    timer = window.setTimeout(() => { void check(); }, 300);
   });
-  productNameInput.addEventListener('blur', () => {
-    window.clearTimeout(productNameTimer);
-    void checkProductName();
+  nameInput.addEventListener('blur', () => {
+    window.clearTimeout(timer);
+    void check();
+  });
+
+  nameCheckers.set(form, { check, input: nameInput, errorMessage });
+}
+
+// Vista previa de precio en pesos chilenos
+const priceInput = document.querySelector<HTMLInputElement>('[data-price-input]');
+const pricePreview = document.querySelector<HTMLElement>('[data-price-preview]');
+if (priceInput && pricePreview) {
+  const clp = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP' });
+  const updatePrice = () => {
+    const raw = priceInput.value.trim();
+    if (!raw) {
+      pricePreview.textContent = 'Ejemplo: 25000 se verá como $25.000 CLP';
+      return;
+    }
+    const number = Number(raw);
+    pricePreview.textContent = Number.isSafeInteger(number) && number >= 0
+      ? `Se verá como ${clp.format(number)} CLP`
+      : 'Escribe un precio entero sin puntos ni comas.';
+  };
+  priceInput.addEventListener('input', updatePrice);
+}
+
+// Insignia en vivo de Borrador / En el catálogo
+const publishToggle = document.querySelector<HTMLInputElement>('[data-publish-toggle]');
+const publishBadge = document.querySelector<HTMLElement>('[data-publish-badge]');
+if (publishToggle && publishBadge) {
+  const syncPublishBadge = () => {
+    const published = publishToggle.checked;
+    publishBadge.textContent = published ? 'En el catálogo' : 'Borrador';
+    publishBadge.className = `shrink-0 ${published ? badgeSuccess : badgeWarning}`;
+  };
+  publishToggle.addEventListener('change', syncPublishBadge);
+}
+
+// Edición en línea y reordenamiento de categorías
+for (const button of document.querySelectorAll<HTMLButtonElement>('[data-toggle-edit-category]')) {
+  const id = button.dataset.toggleEditCategory;
+  if (!id) continue;
+  button.addEventListener('click', () => {
+    const view = document.querySelector<HTMLElement>(`[data-category-view="${id}"]`);
+    const edit = document.querySelector<HTMLElement>(`[data-category-edit="${id}"]`);
+    if (!view || !edit) return;
+    view.hidden = true;
+    edit.hidden = false;
+    edit.querySelector<HTMLInputElement>('input[name=titulo]')?.focus();
+  });
+}
+for (const button of document.querySelectorAll<HTMLButtonElement>('[data-cancel-edit-category]')) {
+  const id = button.dataset.cancelEditCategory;
+  if (!id) continue;
+  button.addEventListener('click', () => {
+    const view = document.querySelector<HTMLElement>(`[data-category-view="${id}"]`);
+    const edit = document.querySelector<HTMLElement>(`[data-category-edit="${id}"]`);
+    if (!view || !edit) return;
+    edit.hidden = true;
+    view.hidden = false;
+    view.querySelector<HTMLButtonElement>(`[data-toggle-edit-category="${id}"]`)?.focus();
+  });
+}
+for (const button of document.querySelectorAll<HTMLButtonElement>('[data-move-category]')) {
+  button.addEventListener('click', async () => {
+    const id = button.dataset.moveCategory;
+    const direction = button.dataset.moveDirection;
+    if (!id || !direction) return;
+    button.disabled = true;
+    const listStatus = document.querySelector<HTMLElement>('[data-category-list-status]');
+    if (listStatus) listStatus.textContent = '';
+    try {
+      await api(`/api/admin/categorias/${id}`, 'PATCH', JSON.stringify({ mover: direction }), true);
+      window.location.reload();
+    } catch (error) {
+      if (listStatus) {
+        listStatus.textContent = error instanceof Error ? error.message : 'No se pudo cambiar el orden.';
+        listStatus.focus();
+      }
+      button.disabled = false;
+    }
   });
 }
 
@@ -110,9 +198,10 @@ for (const form of document.querySelectorAll<HTMLFormElement>('form[data-api]'))
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (uploading) { status(form, 'Espera a que terminen de subir las fotos.', true); return; }
-    if (form === productNameForm && await checkProductName(true)) {
-      status(form, 'Ya existe un producto con ese nombre. Usa un nombre distinto.', true);
-      productNameInput?.focus();
+    const checker = nameCheckers.get(form);
+    if (checker && await checker.check(true)) {
+      status(form, checker.errorMessage, true);
+      checker.input.focus();
       return;
     }
     const data: Record<string, string> = {};
@@ -147,7 +236,17 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-delete]
       if (button.dataset.deleteRedirect) window.location.assign(button.dataset.deleteRedirect);
       else window.location.reload();
     }
-    catch (error) { status(button.closest('form') ?? document, error instanceof Error ? error.message : 'No se pudo eliminar. Revisa tu conexión.', true); button.disabled = false; }
+    catch (error) {
+      const listStatus = document.querySelector<HTMLElement>('[data-category-list-status]');
+      const message = error instanceof Error ? error.message : 'No se pudo eliminar. Revisa tu conexión.';
+      if (listStatus && !button.closest('form')) {
+        listStatus.textContent = message;
+        listStatus.focus();
+      } else {
+        status(button.closest('form') ?? document, message, true);
+      }
+      button.disabled = false;
+    }
   });
 }
 window.addEventListener('beforeunload', event => { if (dirtyForms.size || uploading) event.preventDefault(); });
@@ -156,6 +255,7 @@ const photoList = document.querySelector<HTMLOListElement>('#photo-list');
 const imagesInput = document.querySelector<HTMLInputElement>('#imagenes');
 const upload = document.querySelector<HTMLInputElement>('#photo-upload');
 const uploadStatus = document.querySelector<HTMLElement>('#upload-status');
+const photoCount = document.querySelector<HTMLElement>('#photo-count');
 
 function photoStatus(message: string, error = false) {
   if (!uploadStatus) return;
@@ -168,6 +268,7 @@ function syncPhotos() {
   if (!imagesInput || !photoList) return;
   const items = [...photoList.querySelectorAll<HTMLElement>('[data-image-id]')];
   imagesInput.value = items.map(li => li.dataset.imageId).join(',');
+  if (photoCount) photoCount.textContent = `${items.length} de 12 fotos`;
   items.forEach((item, index) => {
     const cover = item.querySelector<HTMLElement>('[data-photo-cover]');
     const choose = item.querySelector<HTMLButtonElement>('[data-cover]');
@@ -221,43 +322,42 @@ upload?.addEventListener('change', async () => {
   uploading = true;
   upload.disabled = true;
   try {
+    const productName = document.querySelector<HTMLInputElement>('input[name=nombre]')?.value.trim() || '';
     for (const [index, file] of files.entries()) {
       if (file.size > 5 * 1024 * 1024 || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw new Error('Usa fotos JPG, PNG o WebP de hasta 5 MB.');
       photoStatus(`Subiendo foto ${index + 1} de ${files.length}…`);
       const body = new FormData();
       body.set('foto', await optimizePhoto(file));
-      const alt = document.querySelector<HTMLInputElement>('[name=foto_alt]')?.value.trim() || '';
-      body.set('alt', alt);
+      body.set('alt', productName);
       const image = await api('/api/admin/imagenes', 'POST', body);
       if (typeof image.id !== 'string') throw new Error('No se pudo subir la foto.');
+      const number = photoList.children.length + 1;
       const li = document.createElement('li');
       li.dataset.imageId = image.id;
       li.tabIndex = -1;
-      li.className = 'min-w-0 rounded-lg border border-marron/20 bg-crudo/50 p-3';
+      li.className = 'min-w-0 rounded-lg border border-marron/20 bg-crudo/50 p-2.5';
       const img = document.createElement('img');
       img.src = `/api/admin/imagenes/${image.id}`;
-      img.alt = alt || file.name.replace(/\.[^.]*$/, '') + '.webp';
+      img.alt = productName || `Foto ${number}`;
       img.width = 240; img.height = 240;
       img.className = 'aspect-square w-full rounded-md object-cover';
-      const caption = document.createElement('p');
-      caption.textContent = img.alt;
-      caption.className = 'mt-2 text-base text-gris';
+      const controls = document.createElement('div');
+      controls.className = 'mt-2 flex flex-col gap-1';
       const cover = document.createElement('span');
       cover.dataset.photoCover = '';
-      cover.className = 'mt-1 inline-block rounded-full border border-emerald-600/40 bg-emerald-100 px-2.5 py-0.5 text-sm font-semibold text-emerald-900';
+      cover.className = 'inline-flex w-fit items-center rounded-full border border-emerald-600/40 bg-emerald-100 px-2.5 py-0.5 text-sm font-semibold text-emerald-900';
       cover.textContent = 'Portada';
-      const controls = document.createElement('div');
-      controls.className = 'mt-1 flex flex-wrap gap-x-4';
-      for (const [attribute, label, accessibleLabel, className] of [
-        ['data-cover', 'Usar como portada', 'Usar como portada la foto', textLink],
-        ['data-remove-photo', 'Quitar foto', 'Quitar foto', 'inline-flex min-h-12 items-center py-2 text-base font-semibold text-red-800 transition hover:text-red-900'],
+      controls.append(cover);
+      for (const [attribute, labelText, accessibleLabel, className] of [
+        ['data-cover', 'Usar como portada', `Usar como portada la foto ${number}`, 'inline-flex min-h-10 items-center text-left text-sm font-semibold text-marron transition hover:text-turquesa'],
+        ['data-remove-photo', 'Quitar', `Quitar foto ${number}`, 'inline-flex min-h-10 items-center text-left text-sm font-semibold text-red-800 transition hover:text-red-900'],
       ]) {
-        const button = document.createElement('button'); button.type = 'button'; button.setAttribute(attribute, ''); button.textContent = label;
+        const button = document.createElement('button'); button.type = 'button'; button.setAttribute(attribute, ''); button.textContent = labelText;
         button.className = className;
-        button.setAttribute('aria-label', `${accessibleLabel} ${img.alt}`);
+        button.setAttribute('aria-label', accessibleLabel);
         controls.append(button);
       }
-      li.append(img, caption, cover, controls); photoList.append(li); syncPhotos();
+      li.append(img, controls); photoList.append(li); syncPhotos();
     }
     photoStatus('Fotos añadidas. Guarda el producto para conservarlas.');
   } catch (error) { photoStatus(error instanceof Error ? error.message : 'No se pudo subir la foto. Revisa tu conexión.', true); }

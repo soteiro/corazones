@@ -11,7 +11,7 @@ export interface AdminProduct {
   materiales: string; dimensiones: string; tiempo_elaboracion: string; seo_titulo: string; seo_descripcion: string;
   nombre_normalizado: string | null;
 }
-export interface AdminCategory { id: string; titulo: string; slug: string; descripcion: string; orden: number; nombre_normalizado: string | null; }
+export interface AdminCategory { id: string; titulo: string; slug: string; descripcion: string; orden: number; nombre_normalizado: string | null; productos_count: number; }
 export interface AdminImage { id: string; alt: string; nombre_original: string; }
 export interface AdminUser { id: string; nombre: string; email: string; rol_id: string; activo: number; }
 export interface AdminSettings { nombre_sitio: string; descripcion: string; ciudad: string; email: string; telefono: string; direccion: string; horario_atencion: string; whatsapp_numero: string; whatsapp_mensaje: string; instagram_usuario: string; instagram_url: string; }
@@ -19,7 +19,9 @@ export async function listProducts(locals: App.Locals) {
   return (await getDatabase(locals).prepare('SELECT p.*, c.titulo AS categoria FROM productos p JOIN categorias c ON c.id = p.categoria_id ORDER BY p.creado_en DESC, p.id').all<AdminProduct & { categoria: string }>()).results;
 }
 export async function listCategories(locals: App.Locals) {
-  return (await getDatabase(locals).prepare('SELECT id, titulo, slug, descripcion, orden, nombre_normalizado FROM categorias ORDER BY orden, titulo').all<AdminCategory>()).results;
+  return (await getDatabase(locals).prepare(`SELECT c.id, c.titulo, c.slug, c.descripcion, c.orden, c.nombre_normalizado,
+    (SELECT COUNT(*) FROM productos p WHERE p.categoria_id = c.id) AS productos_count
+    FROM categorias c ORDER BY c.orden, c.titulo`).all<AdminCategory>()).results;
 }
 export async function getProduct(locals: App.Locals, id: string) {
   return getDatabase(locals).prepare('SELECT * FROM productos WHERE id = ?').bind(id).first<AdminProduct>();
@@ -58,16 +60,26 @@ function normalizeName(name: string): string {
 }
 
 export async function productNameExists(locals: App.Locals, name: string, excludeId?: string): Promise<boolean> {
+  return catalogNameExists(locals, 'producto', name, excludeId);
+}
+
+export async function categoryNameExists(locals: App.Locals, name: string, excludeId?: string): Promise<boolean> {
+  return catalogNameExists(locals, 'categoría', name, excludeId);
+}
+
+async function catalogNameExists(locals: App.Locals, kind: 'producto' | 'categoría', name: string, excludeId?: string): Promise<boolean> {
   const key = normalizeName(name);
   if (!key) return false;
   const db = getDatabase(locals);
+  const table = kind === 'producto' ? 'productos' : 'categorias';
+  const column = kind === 'producto' ? 'nombre' : 'titulo';
   const direct = excludeId
-    ? await db.prepare('SELECT id FROM productos WHERE nombre_normalizado = ? AND id != ? LIMIT 1').bind(key, excludeId).first<{ id: string }>()
-    : await db.prepare('SELECT id FROM productos WHERE nombre_normalizado = ? LIMIT 1').bind(key).first<{ id: string }>();
+    ? await db.prepare(`SELECT id FROM ${table} WHERE nombre_normalizado = ? AND id != ? LIMIT 1`).bind(key, excludeId).first<{ id: string }>()
+    : await db.prepare(`SELECT id FROM ${table} WHERE nombre_normalizado = ? LIMIT 1`).bind(key).first<{ id: string }>();
   if (direct) return true;
   const legacyQuery = excludeId
-    ? db.prepare('SELECT nombre FROM productos WHERE nombre_normalizado IS NULL AND id != ?').bind(excludeId)
-    : db.prepare('SELECT nombre FROM productos WHERE nombre_normalizado IS NULL');
+    ? db.prepare(`SELECT ${column} AS nombre FROM ${table} WHERE nombre_normalizado IS NULL AND id != ?`).bind(excludeId)
+    : db.prepare(`SELECT ${column} AS nombre FROM ${table} WHERE nombre_normalizado IS NULL`);
   const { results: legacy } = await legacyQuery.all<{ nombre: string }>();
   return legacy.some(row => normalizeName(row.nombre) === key);
 }
@@ -116,14 +128,17 @@ export async function saveProduct(context: APIContext, data: Record<string, unkn
   const category = text(data, 'categoria_id', 100, true);
   if (!await db.prepare('SELECT id FROM categorias WHERE id = ?').bind(category).first()) throw new HttpError(400, 'Selecciona una categoría existente.');
   const fields = [text(data, 'descripcion', 10000), category,
-    integer(data, 'precio'), state, flag(data.destacado), flag(data.publicado), text(data, 'materiales', 1000),
-    text(data, 'dimensiones', 500), text(data, 'tiempo_elaboracion', 500)];
+    integer(data, 'precio'), state, flag(data.destacado), flag(data.publicado),
+    data.materiales === undefined ? existing?.materiales ?? '' : text(data, 'materiales', 1000),
+    data.dimensiones === undefined ? existing?.dimensiones ?? '' : text(data, 'dimensiones', 500),
+    data.tiempo_elaboracion === undefined ? existing?.tiempo_elaboracion ?? '' : text(data, 'tiempo_elaboracion', 500)];
   const seoTitle = data.seo_titulo === undefined ? null : text(data, 'seo_titulo', 150);
   const seoDescription = data.seo_descripcion === undefined ? null : text(data, 'seo_descripcion', 500);
   const images = text(data, 'imagenes', 4000).split(',').filter(Boolean);
   if (images.length > 12 || new Set(images).size !== images.length) throw new HttpError(400, 'Puedes agregar hasta 12 fotos distintas.');
   for (const image of images) if (!await db.prepare('SELECT id FROM imagenes WHERE id = ?').bind(image).first()) throw new HttpError(400, 'Una de las fotos ya no existe. Vuelve a subirla.');
-  const tags = [...new Set(text(data, 'etiquetas', 1000).split(',').map(t => t.trim()).filter(Boolean))];
+  const updateTags = data.etiquetas !== undefined || !existingId;
+  const tags = updateTags ? [...new Set(text(data, 'etiquetas', 1000).split(',').map(t => t.trim()).filter(Boolean))] : [];
   if (tags.length > 20 || tags.some(t => t.length > 50)) throw new HttpError(400, 'Usa hasta 20 etiquetas de 50 caracteres.');
   const statements: D1PreparedStatement[] = [existingId
     ? db.prepare(`UPDATE productos SET nombre=?, nombre_normalizado=?, slug=?, descripcion=?, categoria_id=?, precio=?, estado=?, destacado=?, publicado=?, materiales=?, dimensiones=?, tiempo_elaboracion=?,
@@ -133,24 +148,37 @@ export async function saveProduct(context: APIContext, data: Record<string, unkn
         VALUES (?,?,CASE WHEN EXISTS(SELECT 1 FROM productos WHERE slug=?) THEN ? ELSE ? END,?,?,?,?,?,?,?,?,?,?,?,?)`)
       .bind(name, key, slug, alternateSlug, slug, ...fields, seoTitle ?? '', seoDescription ?? '', id),
     db.prepare('DELETE FROM producto_imagenes WHERE producto_id = ?').bind(id),
-    db.prepare('DELETE FROM producto_etiquetas WHERE producto_id = ?').bind(id),
   ];
   images.forEach((image, index) => statements.push(db.prepare('INSERT INTO producto_imagenes (producto_id, imagen_id, orden) VALUES (?, ?, ?)').bind(id, image, index)));
-  for (const tag of tags) {
-    statements.push(db.prepare('INSERT INTO etiquetas (id, nombre) VALUES (?, ?) ON CONFLICT(nombre) DO NOTHING').bind(crypto.randomUUID(), tag));
-    statements.push(db.prepare('INSERT INTO producto_etiquetas (producto_id, etiqueta_id) SELECT ?, id FROM etiquetas WHERE nombre = ?').bind(id, tag));
+  if (updateTags) {
+    statements.push(db.prepare('DELETE FROM producto_etiquetas WHERE producto_id = ?').bind(id));
+    for (const tag of tags) {
+      statements.push(db.prepare('INSERT INTO etiquetas (id, nombre) VALUES (?, ?) ON CONFLICT(nombre) DO NOTHING').bind(crypto.randomUUID(), tag));
+      statements.push(db.prepare('INSERT INTO producto_etiquetas (producto_id, etiqueta_id) SELECT ?, id FROM etiquetas WHERE nombre = ?').bind(id, tag));
+    }
   }
   await db.batch(statements);
   return { id };
 }
 export async function saveCategory(context: APIContext, data: Record<string, unknown>, id?: string) {
   const db = getDatabase(context.locals);
+  if (id && (data.mover === 'arriba' || data.mover === 'abajo')) {
+    const categories = await listCategories(context.locals);
+    const index = categories.findIndex(category => category.id === id);
+    if (index === -1) throw new HttpError(404, 'La categoría ya no existe.');
+    const target = data.mover === 'arriba' ? index - 1 : index + 1;
+    if (target >= 0 && target < categories.length) {
+      [categories[index], categories[target]] = [categories[target], categories[index]];
+      await db.batch(categories.map((category, orden) => db.prepare('UPDATE categorias SET orden=? WHERE id=?').bind(orden, category.id)));
+    }
+    return { id };
+  }
   const existing = id ? await db.prepare('SELECT * FROM categorias WHERE id=?').bind(id).first<AdminCategory>() : null;
   if (id && !existing) throw new HttpError(404, 'La categoría ya no existe.');
   const name = text(data, 'titulo', 150, true);
   const key = await catalogNameKey(db, 'categoría', name, existing ? { id: existing.id, name: existing.titulo, key: existing.nombre_normalizado } : undefined);
   const slug = data.slug === undefined ? existing?.slug ?? slugFromName(name, 'categoria') : slugValue(data);
-  const description = text(data, 'descripcion', 2000);
+  const description = data.descripcion === undefined ? existing?.descripcion ?? '' : text(data, 'descripcion', 2000);
   const order = data.orden === undefined || data.orden === '' ? existing?.orden ?? 0 : integer(data, 'orden');
   if (id) {
     const result = await db.prepare('UPDATE categorias SET titulo=?, nombre_normalizado=?, slug=?, descripcion=?, orden=? WHERE id=?').bind(name, key, slug, description, order, id).run();
@@ -158,9 +186,12 @@ export async function saveCategory(context: APIContext, data: Record<string, unk
   } else {
     id = crypto.randomUUID();
     const alternateSlug = data.slug === undefined ? `${slug}-${id}` : slug;
+    const nextOrder = data.orden === undefined || data.orden === ''
+      ? ((await db.prepare('SELECT COALESCE(MAX(orden) + 1, 0) AS next FROM categorias').first<{ next: number }>())?.next ?? 0)
+      : order;
     await db.prepare(`INSERT INTO categorias (titulo,nombre_normalizado,slug,descripcion,orden,id)
       VALUES (?,?,CASE WHEN EXISTS(SELECT 1 FROM categorias WHERE slug=?) THEN ? ELSE ? END,?,?,?)`)
-      .bind(name, key, slug, alternateSlug, slug, description, order, id).run();
+      .bind(name, key, slug, alternateSlug, slug, description, nextOrder, id).run();
   }
   return { id };
 }
