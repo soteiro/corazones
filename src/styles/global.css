@@ -29,3 +29,23 @@
     outline-offset: 4px;
   }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 240ms;
+    animation-timing-function: ease-out;
+  }
+
+  ::view-transition-old(product-gallery-photo),
+  ::view-transition-new(product-gallery-photo) {
+    height: 100%;
+    object-fit: cover;
+    animation-duration: 220ms;
+    animation-timing-function: ease-out;
+  }
+}

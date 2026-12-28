@@ -3,7 +3,7 @@ import Layout from "../layouts/Layout.astro";
 import ProductCard from "../components/ProductCard.astro";
 import { getConfiguracion, listProductos } from "../lib/server/catalogo";
 import { getDatabase } from "../lib/server/cloudflare";
-import { formatPrecio, mediaUrl, getWhatsappUrl as buildWhatsappUrl } from "../lib/catalogo";
+import { formatPrecio, mediaUrl, productoUrl, getWhatsappUrl as buildWhatsappUrl } from "../lib/catalogo";
 import type { Producto } from "../lib/models";
 
 const [productos, config] = await Promise.all([
@@ -114,6 +114,7 @@ const getBadge = (producto: Producto) => {
               return (
                 <div data-category={categoriaSlug}>
                   <ProductCard
+                    href={productoUrl(producto.slug)}
                     image={imageSrc}
                     imageAlt={producto.imagen?.alt || producto.nombre}
                     title={producto.nombre}
@@ -181,49 +182,51 @@ const getBadge = (producto: Producto) => {
       const productCount = document.querySelector("#product-count span");
       const productCountLabel = document.querySelector("#product-count-label");
 
-      filterBtns.forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const filter = btn.getAttribute("data-filter");
+      const applyFilter = (filter: string | null) => {
+        const targetBtn = Array.from(filterBtns).find(
+          (b) => b.getAttribute("data-filter") === filter,
+        );
+        const activeFilter = targetBtn ? filter : "*";
 
-          // Update active button styles
-          filterBtns.forEach((b) => {
-            b.classList.remove(
-              "active",
-              "bg-marron",
-              "text-white",
-              "border-marron",
-            );
-            b.classList.add("border-gris/30", "text-gris");
-          });
-          btn.classList.add(
-            "active",
-            "bg-marron",
-            "text-white",
-            "border-marron",
-          );
-          btn.classList.remove("border-gris/30", "text-gris");
+        filterBtns.forEach((b) => {
+          const isSelected = b.getAttribute("data-filter") === activeFilter;
+          b.classList.toggle("active", isSelected);
+          b.classList.toggle("bg-marron", isSelected);
+          b.classList.toggle("text-white", isSelected);
+          b.classList.toggle("border-marron", isSelected);
+          b.classList.toggle("border-gris/30", !isSelected);
+          b.classList.toggle("text-gris", !isSelected);
+        });
 
-          // Filter products
-          let visibleCount = 0;
-          productItems.forEach((item) => {
-            const category = item.getAttribute("data-category");
-            if (filter === "*" || category === filter) {
-              item.classList.remove("hidden");
-              visibleCount++;
-            } else {
-              item.classList.add("hidden");
-            }
-          });
-
-          // Update count
-          if (productCount) {
-            productCount.textContent = visibleCount.toString();
-          }
-          if (productCountLabel) {
-            productCountLabel.textContent = visibleCount === 1 ? "producto" : "productos";
+        let visibleCount = 0;
+        productItems.forEach((item) => {
+          const category = item.getAttribute("data-category");
+          if (activeFilter === "*" || category === activeFilter) {
+            item.classList.remove("hidden");
+            visibleCount++;
+          } else {
+            item.classList.add("hidden");
           }
         });
+
+        if (productCount) {
+          productCount.textContent = visibleCount.toString();
+        }
+        if (productCountLabel) {
+          productCountLabel.textContent = visibleCount === 1 ? "producto" : "productos";
+        }
+      };
+
+      filterBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          applyFilter(btn.getAttribute("data-filter"));
+        });
       });
+
+      const initialCategory = new URLSearchParams(window.location.search).get("categoria");
+      if (initialCategory) {
+        applyFilter(initialCategory);
+      }
     });
   </script>
 </Layout>

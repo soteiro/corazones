@@ -1,5 +1,5 @@
 import type { D1Database } from "@cloudflare/workers-types";
-import type { ConfiguracionSitio, EstadoProducto, Producto } from "../models";
+import type { ConfiguracionSitio, EstadoProducto, ImagenResumen, Producto, ProductoDetalle } from "../models";
 import { getDatabase } from "./cloudflare";
 
 interface ProductoRow {
@@ -18,6 +18,48 @@ interface ProductoRow {
   categoria_slug: string;
   imagen_id: string | null;
   imagen_alt: string | null;
+}
+
+interface ProductoDetalleRow {
+  id: string;
+  nombre: string;
+  slug: string;
+  descripcion: string;
+  precio: number;
+  estado: EstadoProducto;
+  destacado: number;
+  materiales: string;
+  dimensiones: string;
+  tiempo_elaboracion: string;
+  seo_titulo: string;
+  seo_descripcion: string;
+  categoria_id: string;
+  categoria_titulo: string;
+  categoria_slug: string;
+}
+
+interface ImagenRow {
+  id: string;
+  alt: string;
+  ancho: number | null;
+  alto: number | null;
+}
+
+function mapProductoRow(row: ProductoRow): Producto {
+  return {
+    id: row.id,
+    nombre: row.nombre,
+    slug: row.slug,
+    descripcion: row.descripcion,
+    precio: row.precio,
+    estado: row.estado,
+    destacado: row.destacado === 1,
+    materiales: row.materiales,
+    dimensiones: row.dimensiones,
+    tiempoElaboracion: row.tiempo_elaboracion,
+    categoria: { id: row.categoria_id, titulo: row.categoria_titulo, slug: row.categoria_slug },
+    imagen: row.imagen_id ? { id: row.imagen_id, alt: row.imagen_alt ?? "" } : null,
+  };
 }
 
 interface ConfiguracionRow {
@@ -66,7 +108,60 @@ export async function listProductos(
     options.limite === undefined ? statement : statement.bind(options.limite)
   ).all<ProductoRow>();
 
-  return results.map((row) => ({
+  return results.map(mapProductoRow);
+}
+
+export async function getProductoBySlug(
+  database: D1Database,
+  slug: string,
+): Promise<ProductoDetalle | null> {
+  const row = await database
+    .prepare(`
+      SELECT p.id, p.nombre, p.slug, p.descripcion, p.precio, p.estado,
+        p.destacado, p.materiales, p.dimensiones, p.tiempo_elaboracion,
+        p.seo_titulo, p.seo_descripcion,
+        c.id AS categoria_id, c.titulo AS categoria_titulo, c.slug AS categoria_slug
+      FROM productos p
+      JOIN categorias c ON c.id = p.categoria_id
+      WHERE p.slug = ? AND p.publicado = 1
+      LIMIT 1
+    `)
+    .bind(slug)
+    .first<ProductoDetalleRow>();
+
+  if (!row) return null;
+
+  const [imagenesResult, etiquetasResult] = await Promise.all([
+    database
+      .prepare(`
+        SELECT i.id, i.alt, i.ancho, i.alto
+        FROM producto_imagenes pi
+        JOIN imagenes i ON i.id = pi.imagen_id
+        WHERE pi.producto_id = ?
+        ORDER BY pi.orden, pi.imagen_id
+      `)
+      .bind(row.id)
+      .all<ImagenRow>(),
+    database
+      .prepare(`
+        SELECT e.nombre
+        FROM producto_etiquetas pe
+        JOIN etiquetas e ON e.id = pe.etiqueta_id
+        WHERE pe.producto_id = ?
+        ORDER BY e.nombre
+      `)
+      .bind(row.id)
+      .all<{ nombre: string }>(),
+  ]);
+
+  const imagenes: ImagenResumen[] = imagenesResult.results.map((img) => ({
+    id: img.id,
+    alt: img.alt ?? "",
+    ancho: img.ancho,
+    alto: img.alto,
+  }));
+
+  return {
     id: row.id,
     nombre: row.nombre,
     slug: row.slug,
@@ -77,9 +172,57 @@ export async function listProductos(
     materiales: row.materiales,
     dimensiones: row.dimensiones,
     tiempoElaboracion: row.tiempo_elaboracion,
-    categoria: { id: row.categoria_id, titulo: row.categoria_titulo, slug: row.categoria_slug },
-    imagen: row.imagen_id ? { id: row.imagen_id, alt: row.imagen_alt ?? "" } : null,
-  }));
+    seoTitulo: row.seo_titulo,
+    seoDescripcion: row.seo_descripcion,
+    categoria: {
+      id: row.categoria_id,
+      titulo: row.categoria_titulo,
+      slug: row.categoria_slug,
+    },
+    imagen: imagenes[0] ?? null,
+    imagenes,
+    etiquetas: etiquetasResult.results.map((tag) => tag.nombre),
+  };
+}
+
+export async function listProductosRelacionados(
+  database: D1Database,
+  options: { productoId: string; categoriaId: string; limite?: number },
+): Promise<Producto[]> {
+  const limite = options.limite ?? 4;
+  if (!Number.isInteger(limite) || limite < 1) {
+    throw new RangeError("El límite debe ser un entero positivo.");
+  }
+
+  const { results } = await database
+    .prepare(`
+      SELECT p.id, p.nombre, p.slug, p.descripcion, p.precio, p.estado,
+        p.destacado, p.materiales, p.dimensiones, p.tiempo_elaboracion,
+        c.id AS categoria_id, c.titulo AS categoria_titulo, c.slug AS categoria_slug,
+        i.id AS imagen_id, i.alt AS imagen_alt
+      FROM productos p
+      JOIN categorias c ON c.id = p.categoria_id
+      LEFT JOIN imagenes i ON i.id = (
+        SELECT pi.imagen_id FROM producto_imagenes pi
+        WHERE pi.producto_id = p.id ORDER BY pi.orden, pi.imagen_id LIMIT 1
+      )
+      WHERE p.publicado = 1 AND p.id != ?
+      ORDER BY CASE WHEN p.categoria_id = ? THEN 0 ELSE 1 END, p.destacado DESC, p.creado_en DESC, p.id
+      LIMIT ?
+    `)
+    .bind(options.productoId, options.categoriaId, limite)
+    .all<ProductoRow>();
+
+  return results.map(mapProductoRow);
+}
+
+export async function listProductoSlugs(
+  database: D1Database,
+): Promise<Array<{ slug: string }>> {
+  const { results } = await database
+    .prepare("SELECT slug FROM productos WHERE publicado = 1 ORDER BY creado_en DESC, id")
+    .all<{ slug: string }>();
+  return results;
 }
 
 async function readConfiguracion(database: D1Database): Promise<ConfiguracionSitio> {

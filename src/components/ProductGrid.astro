@@ -2,7 +2,7 @@
 import ProductCard from "./ProductCard.astro";
 import { getConfiguracion, listProductos } from "../lib/server/catalogo";
 import { getDatabase } from "../lib/server/cloudflare";
-import { formatPrecio, mediaUrl, getWhatsappUrl as buildWhatsappUrl } from "../lib/catalogo";
+import { formatPrecio, mediaUrl, productoUrl, getWhatsappUrl as buildWhatsappUrl } from "../lib/catalogo";
 
 const [productos, config] = await Promise.all([
   listProductos(getDatabase(Astro.locals), { destacados: true, limite: 4 }),
@@ -28,6 +28,7 @@ const getWhatsappUrl = (nombreProducto: string) => buildWhatsappUrl(config, nomb
             const imageSrc = producto.imagen ? mediaUrl(producto.imagen.id) : null;
             return (
               <ProductCard
+                href={productoUrl(producto.slug)}
                 image={imageSrc}
                 imageAlt={producto.imagen?.alt || producto.nombre}
                 title={producto.nombre}

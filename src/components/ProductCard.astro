@@ -1,6 +1,7 @@
 ---
 // Componente ProductCard - Tarjeta individual de producto
 interface Props {
+    href?: string;
     image: string | null;
     imageAlt?: string;
     title: string;
@@ -11,11 +12,11 @@ interface Props {
     whatsappUrl?: string;
 }
 
-const { image, imageAlt, title, description, price, badge, badgeColor = 'verde', whatsappUrl } = Astro.props;
+const { href, image, imageAlt, title, description, price, badge, badgeColor = 'verde', whatsappUrl } = Astro.props;
 const badgeClass = badgeColor === 'verde' ? 'bg-verde' : 'bg-turquesa';
 ---
 
-<div class="group relative fade-in-up">
+<article class="group relative fade-in-up">
     <div class="relative overflow-hidden rounded-2xl shadow-sm bg-white aspect-3/4">
         {image ? (
             <img src={image} alt={imageAlt || title} loading="lazy" class="w-full h-full object-cover transition duration-700 group-hover:scale-105" />
@@ -25,7 +26,7 @@ const badgeClass = badgeColor === 'verde' ? 'bg-verde' : 'bg-turquesa';
             </div>
         )}
         {whatsappUrl && <div class="absolute inset-x-0 bottom-0 p-4 flex justify-center bg-linear-to-t from-black/40 to-transparent">
-            <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" aria-label={`Consultar por ${title} en WhatsApp (abre una pestaña nueva)`} class="inline-flex min-h-11 items-center justify-center bg-crudo text-marron font-serif px-6 py-2 rounded-full hover:bg-turquesa hover:text-white transition shadow-lg text-sm">Consultar</a>
+            <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" aria-label={`Consultar por ${title} en WhatsApp (abre una pestaña nueva)`} class="relative z-20 inline-flex min-h-11 items-center justify-center bg-crudo text-marron font-serif px-6 py-2 rounded-full hover:bg-turquesa hover:text-white transition shadow-lg text-sm">Consultar</a>
         </div>}
         {badge && (
             <div class={`absolute ${badgeColor === 'turquesa' ? 'top-3 left-3' : 'top-3 right-3'} ${badgeClass} text-white text-xs px-2 py-1 rounded font-medium`}>
@@ -34,8 +35,16 @@ const badgeClass = badgeColor === 'verde' ? 'bg-verde' : 'bg-turquesa';
         )}
     </div>
     <div class="mt-4 text-center">
-        <h3 class="font-serif text-lg text-marron">{title}</h3>
+        <h3 class="font-serif text-lg text-marron">
+            {href ? (
+                <a href={href} class="after:absolute after:inset-0 after:z-10 hover:text-turquesa transition rounded">
+                    {title}
+                </a>
+            ) : (
+                title
+            )}
+        </h3>
         <p class="text-sm text-gris">{description}</p>
         <p class="mt-2 font-medium text-turquesa">{price}</p>
     </div>
-</div>
+</article>

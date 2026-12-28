@@ -150,6 +150,79 @@ export default {
     const photo = await fetch(`${base}/media/${image}`); assert.equal(photo.status, 200); assert.deepEqual(Buffer.from(await photo.arrayBuffer()), png);
     assert.equal((await admin.request(`/api/admin/imagenes/${image}`, { method: 'DELETE' })).status, 409);
   });
+  await check('vista de detalle de producto, galería, borradores 404 y sitemap', async () => {
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64');
+    const secondUploadBody = new FormData();
+    secondUploadBody.set('foto', new File([png], 'tejido-2.png', { type: 'image/png' }));
+    secondUploadBody.set('alt', 'Detalle del punto');
+    const secondUpload = await admin.request('/api/admin/imagenes', { method: 'POST', body: secondUploadBody });
+    assert.equal(secondUpload.status, 201);
+    const secondImage = (await secondUpload.json()).id;
+
+    const currentProduct = await (await admin.request(`/api/admin/productos/${product}`)).json();
+    const updated = await admin.request(`/api/admin/productos/${product}`, {
+      method: 'PATCH',
+      data: {
+        ...currentProduct,
+        imagenes: `${image},${secondImage}`,
+        materiales: 'Hilo de lana merino',
+        dimensiones: '180 x 35 cm',
+      },
+    });
+    assert.equal(updated.status, 200, await updated.text());
+
+    const draftRes = await admin.request('/api/admin/productos', {
+      method: 'POST',
+      data: { nombre: 'Borrador secreto', slug: 'borrador-secreto', categoria_id: category, precio: '19000', estado: 'disponible', publicado: false },
+    });
+    assert.equal(draftRes.status, 201);
+
+    const relatedRes = await admin.request('/api/admin/productos', {
+      method: 'POST',
+      data: { nombre: 'Cuello abrigado', slug: 'cuello-abrigado', categoria_id: category, precio: '15000', estado: 'disponible', publicado: true },
+    });
+    assert.equal(relatedRes.status, 201);
+
+    const detailRes = await fetch(`${base}/catalogo/tejido-prueba`);
+    assert.equal(detailRes.status, 200);
+    const detailHtml = await detailRes.text();
+    assert.ok(detailHtml.includes('Tejido prueba privada'));
+    assert.ok(detailHtml.includes('$25.000'));
+    assert.ok(detailHtml.includes('Hilo de lana merino'));
+    assert.ok(detailHtml.includes('180 x 35 cm'));
+    assert.ok(detailHtml.includes('#lana'));
+    assert.ok(detailHtml.includes('#regalo'));
+    assert.ok(detailHtml.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
+    assert.ok(!detailHtml.replace(/<meta\b[^>]*>/g, '').includes('<script>alert(1)</script>'));
+    assert.ok(detailHtml.includes(`/media/${image}`));
+    assert.ok(detailHtml.includes(`/media/${secondImage}`));
+    assert.ok(detailHtml.includes('fetchpriority="high"'));
+    assert.ok(detailHtml.includes('1 / 2'));
+    assert.ok(detailHtml.includes(`rel="canonical" href="${base}/catalogo/tejido-prueba"`));
+    assert.ok(detailHtml.includes('property="og:type" content="product"'));
+    assert.ok(detailHtml.includes('"@type":"Product"'));
+    assert.ok(detailHtml.includes('Cuello abrigado'));
+
+    const catalogHtml = await (await fetch(`${base}/catalogo`)).text();
+    assert.ok(catalogHtml.includes('href="/catalogo/tejido-prueba"'));
+    const homeHtml = await (await fetch(base)).text();
+    assert.ok(homeHtml.includes('href="/catalogo/tejido-prueba"'));
+
+    const draftDetail = await fetch(`${base}/catalogo/borrador-secreto`);
+    assert.equal(draftDetail.status, 404);
+    const draftHtml = await draftDetail.text();
+    assert.ok(!draftHtml.includes('Borrador secreto'));
+    assert.ok(draftHtml.includes('name="robots" content="noindex"'));
+
+    const missingDetail = await fetch(`${base}/catalogo/no-existe-esta-pieza`);
+    assert.equal(missingDetail.status, 404);
+    assert.ok((await missingDetail.text()).includes('No encontramos este tejido'));
+
+    const sitemap = await (await fetch(`${base}/sitemap.xml`)).text();
+    assert.ok(sitemap.includes(`<loc>${base}/catalogo/tejido-prueba</loc>`));
+    assert.ok(sitemap.includes(`<loc>${base}/catalogo/cuello-abrigado</loc>`));
+    assert.ok(!sitemap.includes('borrador-secreto'));
+  });
   await check('direcciones automáticas y avisos de nombres repetidos', async () => {
     const oldName = await admin.request('/api/admin/categorias', { method: 'POST', data: { titulo: 'TEJIDOS anteriores' } });
     assert.equal(oldName.status, 409);

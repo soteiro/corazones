@@ -10,17 +10,24 @@ import { mediaUrl } from '../lib/catalogo';
 interface Props {
 	title?: string;
 	description?: string;
+	ogImage?: string;
+	ogType?: 'website' | 'product';
+	noindex?: boolean;
 }
 
 const config = await getConfiguracion(Astro.locals);
 const {
 	title = `Tejidos artesanales en ${config.ciudad}`,
 	description = `Descubre los tejidos hechos a mano de ${config.nombreSitio} en ${config.ciudad}, Chile. Explora el catálogo de la colección.`,
+	ogImage,
+	ogType = 'website',
+	noindex = false,
 } = Astro.props;
 const pageTitle = title === config.nombreSitio ? title : `${title} | ${config.nombreSitio}`;
 const pathname = Astro.url.pathname.replace(/\/+$/, '') || '/';
 const canonical = new URL(pathname, Astro.site ?? Astro.url.origin);
 const logo = config.logo ? new URL(mediaUrl(config.logo.id), canonical).href : undefined;
+const resolvedOgImage = ogImage ? new URL(ogImage, canonical).href : logo;
 const organization = {
 	'@context': 'https://schema.org',
 	'@type': 'Organization',
@@ -46,15 +53,16 @@ const organization = {
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
 	<meta name="description" content={description}>
 	<title>{pageTitle}</title>
-	<link rel="canonical" href={canonical.href}>
-	<meta property="og:type" content="website">
+	{noindex ? <meta name="robots" content="noindex"> : <link rel="canonical" href={canonical.href}>}
+	<meta property="og:type" content={ogType}>
 	<meta property="og:locale" content="es_CL">
 	<meta property="og:site_name" content={config.nombreSitio}>
 	<meta property="og:title" content={pageTitle}>
 	<meta property="og:description" content={description}>
 	<meta property="og:url" content={canonical.href}>
-	{logo && <meta property="og:image" content={logo}>}
+	{resolvedOgImage && <meta property="og:image" content={resolvedOgImage}>}
 	{pathname === '/' && <script type="application/ld+json" is:inline set:html={JSON.stringify(organization).replace(/</g, '\\u003c')} />}
+	<slot name="head" />
 	<link rel="icon" href={config.favicon ? mediaUrl(config.favicon.id) : '/favicon.svg'}>
 	
 	<!-- Fuentes locales -->

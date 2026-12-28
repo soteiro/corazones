@@ -1,0 +1,450 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import ProductCard from "../../components/ProductCard.astro";
+import ProductGallery from "../../components/ProductGallery.astro";
+import {
+  formatPrecio,
+  getEstadoProductoInfo,
+  getWhatsappUrl,
+  mediaUrl,
+  productoUrl,
+} from "../../lib/catalogo";
+import {
+  getConfiguracion,
+  getProductoBySlug,
+  listProductosRelacionados,
+} from "../../lib/server/catalogo";
+import { getDatabase } from "../../lib/server/cloudflare";
+import type { Producto } from "../../lib/models";
+
+const slug = Astro.params.slug?.trim() ?? "";
+const db = getDatabase(Astro.locals);
+
+const [producto, config] = await Promise.all([
+  slug ? getProductoBySlug(db, slug) : Promise.resolve(null),
+  getConfiguracion(Astro.locals),
+]);
+
+if (!producto) {
+  Astro.response.status = 404;
+}
+
+const relacionados = producto
+  ? await listProductosRelacionados(db, {
+      productoId: producto.id,
+      categoriaId: producto.categoria.id,
+      limite: 4,
+    })
+  : [];
+
+const siteOrigin = Astro.site ?? Astro.url.origin;
+const canonicalUrl = producto
+  ? new URL(productoUrl(producto.slug), siteOrigin).href
+  : new URL(Astro.url.pathname, siteOrigin).href;
+
+const estadoInfo = producto ? getEstadoProductoInfo(producto.estado) : null;
+const whatsappUrl = producto
+  ? getWhatsappUrl(config, producto.nombre, canonicalUrl)
+  : undefined;
+const whatsappSimilarUrl = producto
+  ? getWhatsappUrl(config, `una pieza similar a ${producto.nombre}`, canonicalUrl)
+  : undefined;
+
+const metaTitle = producto
+  ? producto.seoTitulo || producto.nombre
+  : "Producto no encontrado";
+
+const metaDescription = producto
+  ? producto.seoDescripcion ||
+    (producto.descripcion
+      ? producto.descripcion.length > 155
+        ? `${producto.descripcion.slice(0, 152).trimEnd()}...`
+        : producto.descripcion
+      : `${producto.nombre} tejido a mano en ${config.ciudad}. Precio: ${formatPrecio(producto.precio)} CLP.`)
+  : `No encontramos este tejido en el catálogo de ${config.nombreSitio}.`;
+
+const ogImage = producto?.imagen ? mediaUrl(producto.imagen.id) : undefined;
+
+const detallesTecnicos = producto
+  ? [
+      { label: "Materiales", value: producto.materiales.trim() },
+      { label: "Medidas", value: producto.dimensiones.trim() },
+      { label: "Tiempo de elaboración", value: producto.tiempoElaboracion.trim() },
+    ].filter((item) => item.value.length > 0)
+  : [];
+
+const structuredData = producto && estadoInfo
+  ? [
+      {
+        "@context": "https://schema.org",
+        "@type": "Product",
+        name: producto.nombre,
+        description: producto.descripcion || metaDescription,
+        category: producto.categoria.titulo,
+        image: producto.imagenes.map((img) => new URL(mediaUrl(img.id), siteOrigin).href),
+        brand: {
+          "@type": "Brand",
+          name: config.nombreSitio,
+        },
+        offers: {
+          "@type": "Offer",
+          url: canonicalUrl,
+          priceCurrency: "CLP",
+          price: producto.precio,
+          availability: estadoInfo.schemaAvailability,
+        },
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          {
+            "@type": "ListItem",
+            position: 1,
+            name: "Inicio",
+            item: new URL("/", siteOrigin).href,
+          },
+          {
+            "@type": "ListItem",
+            position: 2,
+            name: "Catálogo",
+            item: new URL("/catalogo", siteOrigin).href,
+          },
+          {
+            "@type": "ListItem",
+            position: 3,
+            name: producto.nombre,
+            item: canonicalUrl,
+          },
+        ],
+      },
+    ]
+  : null;
+
+const getRelatedBadge = (item: Producto) => {
+  if (item.estado === "vendido") return { text: "Vendido", color: "verde" as const };
+  if (item.estado === "a-pedido") return { text: "A pedido", color: "turquesa" as const };
+  if (item.destacado) return { text: "Destacado", color: "turquesa" as const };
+  return null;
+};
+
+const categoryCatalogHref = producto
+  ? `/catalogo?categoria=${encodeURIComponent(producto.categoria.slug)}`
+  : "/catalogo";
+---
+
+<Layout
+  title={metaTitle}
+  description={metaDescription}
+  ogImage={ogImage}
+  ogType={producto ? "product" : "website"}
+  noindex={!producto}
+>
+  {structuredData && (
+    <script
+      slot="head"
+      type="application/ld+json"
+      is:inline
+      set:html={JSON.stringify(structuredData).replace(/</g, "\\u003c")}
+    />
+  )}
+
+  <main class="bg-crudo">
+    {producto && estadoInfo ? (
+      <>
+        {/* Breadcrumb */}
+        <div class="border-b border-marron/10 bg-crudo/80">
+          <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <nav aria-label="Ruta de navegación">
+              <ol class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gris">
+                <li>
+                  <a href="/" class="hover:text-turquesa transition">Inicio</a>
+                </li>
+                <li aria-hidden="true">/</li>
+                <li>
+                  <a href="/catalogo" class="hover:text-turquesa transition">Catálogo</a>
+                </li>
+                <li aria-hidden="true">/</li>
+                <li>
+                  <a href={categoryCatalogHref} class="hover:text-turquesa transition">
+                    {producto.categoria.titulo}
+                  </a>
+                </li>
+                <li aria-hidden="true">/</li>
+                <li aria-current="page" class="font-medium text-marron wrap-anywhere">
+                  {producto.nombre}
+                </li>
+              </ol>
+            </nav>
+          </div>
+        </div>
+
+        {/* Ficha principal del producto */}
+        <section class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 lg:py-16">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+            {/* Galería */}
+            <div class="lg:col-span-6 min-w-0">
+              <ProductGallery
+                imagenes={producto.imagenes}
+                nombreProducto={producto.nombre}
+              />
+            </div>
+
+            {/* Información y consulta */}
+            <div class="lg:col-span-6 min-w-0 space-y-6 lg:sticky lg:top-28">
+              <div class="flex flex-wrap items-center gap-2.5">
+                <a
+                  href={categoryCatalogHref}
+                  class="inline-flex min-h-8 items-center rounded-full border border-marron/25 bg-white px-3 py-1 text-xs font-semibold uppercase tracking-wider text-marron transition hover:border-turquesa hover:text-turquesa"
+                >
+                  {producto.categoria.titulo}
+                </a>
+                <span
+                  class:list={[
+                    "inline-flex min-h-8 items-center rounded-full px-3 py-1 text-xs font-semibold",
+                    estadoInfo.badgeClass,
+                  ]}
+                >
+                  {estadoInfo.label}
+                </span>
+                {producto.destacado && (
+                  <span class="inline-flex min-h-8 items-center rounded-full bg-turquesa px-3 py-1 text-xs font-semibold text-white">
+                    Destacado
+                  </span>
+                )}
+              </div>
+
+              <div class="space-y-3">
+                <h1 class="font-serif text-3xl sm:text-4xl text-marron font-bold leading-tight tracking-tight wrap-anywhere">
+                  {producto.nombre}
+                </h1>
+                <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                  <p class="text-2xl sm:text-3xl font-semibold text-turquesa tabular-nums">
+                    {formatPrecio(producto.precio)}
+                  </p>
+                  <span class="text-sm text-gris">CLP</span>
+                </div>
+                <p class="text-sm text-gris">{estadoInfo.hint}</p>
+              </div>
+
+              {producto.descripcion && (
+                <div class="border-t border-marron/15 pt-5">
+                  <h2 class="font-serif text-lg font-semibold text-marron mb-2">
+                    Sobre esta pieza
+                  </h2>
+                  <p class="text-gray-800 leading-relaxed whitespace-pre-line wrap-anywhere">
+                    {producto.descripcion}
+                  </p>
+                </div>
+              )}
+
+              {detallesTecnicos.length > 0 && (
+                <div class="rounded-2xl border border-marron/15 bg-white/80 p-5">
+                  <h2 class="font-serif text-base font-semibold text-marron mb-3">
+                    Detalles del tejido
+                  </h2>
+                  <dl class="divide-y divide-marron/10 text-sm">
+                    {detallesTecnicos.map((detalle) => (
+                      <div class="py-2.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:justify-between gap-1 sm:gap-4">
+                        <dt class="font-medium text-gris shrink-0">{detalle.label}</dt>
+                        <dd class="text-gray-800 sm:text-right wrap-anywhere">{detalle.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+              )}
+
+              {producto.etiquetas.length > 0 && (
+                <div>
+                  <h2 class="sr-only">Etiquetas</h2>
+                  <ul role="list" aria-label="Etiquetas del producto" class="flex flex-wrap gap-2">
+                    {producto.etiquetas.map((etiqueta) => (
+                      <li class="rounded-full border border-marron/20 bg-white px-3 py-1 text-xs font-medium text-gris">
+                        #{etiqueta}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {/* Acciones */}
+              <div class="space-y-3 border-t border-marron/15 pt-6">
+                {producto.estado === "vendido" ? (
+                  <div class="space-y-3">
+                    <p class="rounded-xl border border-marron/20 bg-white p-4 text-sm text-gray-800">
+                      Esta pieza ya encontró hogar. Puedes explorar otras piezas disponibles en el catálogo{whatsappSimilarUrl ? " o escribirnos por WhatsApp para consultar por algo similar." : "."}
+                    </p>
+                    <div class="flex flex-col sm:flex-row gap-3">
+                      <a
+                        href="/catalogo"
+                        class="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-marron px-6 py-3 font-serif text-base text-white shadow-sm transition hover:bg-turquesa"
+                      >
+                        Ver piezas disponibles
+                      </a>
+                      {whatsappSimilarUrl && (
+                        <a
+                          href={whatsappSimilarUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`Consultar similar a ${producto.nombre} en WhatsApp (abre una pestaña nueva)`}
+                          class="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full border-2 border-turquesa bg-white px-6 py-3 font-serif text-base text-turquesa transition hover:bg-turquesa hover:text-white"
+                        >
+                          <i data-lucide="message-circle" class="w-5 h-5 shrink-0" aria-hidden="true" />
+                          <span>Consultar similar</span>
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <div class="flex flex-col sm:flex-row gap-3">
+                    {whatsappUrl && (
+                      <a
+                        href={whatsappUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`Consultar por WhatsApp sobre ${producto.nombre} (abre una pestaña nueva)`}
+                        class="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full border-2 border-transparent bg-turquesa px-6 py-3 font-serif text-base text-white shadow-md transition hover:border-turquesa hover:bg-white hover:text-turquesa"
+                      >
+                        <i data-lucide="message-circle" class="w-5 h-5 shrink-0" aria-hidden="true" />
+                        <span>Consultar por WhatsApp</span>
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      data-copy-link
+                      data-url={canonicalUrl}
+                      class="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-marron/30 bg-white px-5 py-3 font-serif text-sm text-marron transition hover:border-turquesa hover:text-turquesa"
+                    >
+                      <i data-lucide="link" class="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>Copiar enlace</span>
+                    </button>
+                  </div>
+                )}
+
+                <p
+                  data-copy-status
+                  role="status"
+                  aria-live="polite"
+                  class="text-sm font-medium text-verde empty:hidden"
+                ></p>
+
+                <div class="pt-1">
+                  <a
+                    href="/catalogo"
+                    class="inline-flex min-h-11 items-center gap-2 text-sm font-serif text-marron hover:text-turquesa transition"
+                  >
+                    <i data-lucide="arrow-left" class="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>Volver al catálogo</span>
+                  </a>
+                </div>
+              </div>
+
+              {/* Información local honesta */}
+              <ul
+                role="list"
+                aria-label="Información de entrega y elaboración"
+                class="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-2xl bg-lavanda/25 p-4 text-sm text-gray-800"
+              >
+                <li class="flex items-start gap-2.5">
+                  <i data-lucide="map-pin" class="w-4 h-4 mt-0.5 text-turquesa shrink-0" aria-hidden="true" />
+                  <span>Entrega local en {config.ciudad}</span>
+                </li>
+                <li class="flex items-start gap-2.5">
+                  <i data-lucide="heart-handshake" class="w-4 h-4 mt-0.5 text-turquesa shrink-0" aria-hidden="true" />
+                  <span>Tejido hecho a mano</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        {/* Productos relacionados */}
+        {relacionados.length > 0 && (
+          <section class="border-t border-marron/10 bg-crudo py-16">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+              <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
+                <div>
+                  <span class="font-script text-3xl text-verde block">Sigue explorando</span>
+                  <h2 class="font-serif text-3xl text-marron font-bold mt-1">
+                    Otros tejidos del catálogo
+                  </h2>
+                </div>
+                <a
+                  href="/catalogo"
+                  class="inline-flex min-h-11 items-center gap-2 font-serif text-sm text-marron hover:text-turquesa transition"
+                >
+                  <span>Ver todo el catálogo</span>
+                  <i data-lucide="arrow-right" class="w-4 h-4 shrink-0" aria-hidden="true" />
+                </a>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
+                {relacionados.map((item) => {
+                  const badge = getRelatedBadge(item);
+                  const imageSrc = item.imagen ? mediaUrl(item.imagen.id) : null;
+                  return (
+                    <ProductCard
+                      href={productoUrl(item.slug)}
+                      image={imageSrc}
+                      imageAlt={item.imagen?.alt || item.nombre}
+                      title={item.nombre}
+                      description={
+                        item.descripcion
+                          ? item.descripcion.substring(0, 50) +
+                            (item.descripcion.length > 50 ? "..." : "")
+                          : ""
+                      }
+                      price={formatPrecio(item.precio)}
+                      badge={badge?.text}
+                      badgeColor={badge?.color}
+                      whatsappUrl={getWhatsappUrl(config, item.nombre)}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+        )}
+      </>
+    ) : (
+      <section class="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 py-24 text-center space-y-6">
+        <p class="font-script text-4xl text-turquesa">Ups...</p>
+        <h1 class="font-serif text-3xl sm:text-4xl text-marron font-bold">
+          No encontramos este tejido
+        </h1>
+        <p class="text-gris leading-relaxed">
+          Es posible que esta pieza ya no esté publicada o que la dirección haya cambiado.
+        </p>
+        <div class="pt-2">
+          <a
+            href="/catalogo"
+            class="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-turquesa px-8 py-3 font-serif text-white shadow-md transition hover:bg-marron"
+          >
+            Explorar el catálogo
+          </a>
+        </div>
+      </section>
+    )}
+  </main>
+
+  <script>
+    const copyButton = document.querySelector<HTMLButtonElement>("[data-copy-link]");
+    const copyStatus = document.querySelector<HTMLElement>("[data-copy-status]");
+
+    if (copyButton && copyStatus) {
+      if (!navigator.clipboard) {
+        copyButton.hidden = true;
+      } else {
+        copyButton.addEventListener("click", async () => {
+          const url = copyButton.dataset.url || window.location.href;
+          try {
+            await navigator.clipboard.writeText(url);
+            copyStatus.textContent = "Enlace copiado. Ya puedes compartirlo.";
+          } catch {
+            copyStatus.textContent = "No se pudo copiar el enlace desde este navegador.";
+          }
+        });
+      }
+    }
+  </script>
+</Layout>
