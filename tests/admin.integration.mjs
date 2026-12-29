@@ -198,6 +198,9 @@ export default {
     assert.ok(detailHtml.includes(`/media/${secondImage}`));
     assert.ok(detailHtml.includes('fetchpriority="high"'));
     assert.ok(detailHtml.includes('1 / 2'));
+    assert.ok(detailHtml.includes('data-gallery-open'));
+    assert.ok(detailHtml.includes('data-gallery-lightbox'));
+    assert.ok(detailHtml.includes('closedby="any"'));
     assert.ok(detailHtml.includes(`rel="canonical" href="${base}/catalogo/tejido-prueba"`));
     assert.ok(detailHtml.includes('property="og:type" content="product"'));
     assert.ok(detailHtml.includes('"@type":"Product"'));

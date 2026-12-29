@@ -99,3 +99,63 @@
     }
   }
 }
+
+dialog[data-gallery-lightbox] {
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 240ms;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+dialog[data-gallery-lightbox]:modal {
+  overscroll-behavior: contain;
+}
+
+dialog[data-gallery-lightbox]::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: rgb(0 0 0 / 0);
+  backdrop-filter: blur(4px);
+  transition-property: background-color, display, overlay;
+  transition-duration: 240ms;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog[data-gallery-lightbox] {
+    transform: scale(0.96);
+  }
+}
+
+dialog[data-gallery-lightbox][open]:where(:not([data-closing])) {
+  opacity: 1;
+
+  @starting-style {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transform: scale(1);
+
+    @starting-style {
+      transform: scale(0.96);
+    }
+  }
+
+  &::backdrop {
+    background-color: rgb(0 0 0 / 0.7);
+
+    @starting-style {
+      background-color: rgb(0 0 0 / 0);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog[data-gallery-lightbox],
+  dialog[data-gallery-lightbox]::backdrop {
+    transition-duration: 100ms;
+  }
+}
