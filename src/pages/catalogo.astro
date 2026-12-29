@@ -73,6 +73,7 @@ const filterButtonClass =
 
   <!-- Barra de Filtros por Categoría (dinámica) -->
   <section
+    id="filter-section"
     class="py-8 border-b border-gris/10 sticky top-20 z-40 backdrop-blur-md bg-crudo/95">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div class="flex flex-wrap justify-center gap-3" id="filter-bar">
@@ -103,7 +104,7 @@ const filterButtonClass =
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <!-- Contador de resultados -->
       <div class="mb-8 flex items-center justify-between">
-        <p class="text-gris text-sm font-serif" id="product-count">
+        <p class="text-gris text-sm font-serif" id="product-count" aria-live="polite">
           Mostrando <span class="font-bold text-marron">{productos.length}</span>{" "}
           <span id="product-count-label">{productos.length === 1 ? "producto" : "productos"}</span>
         </p>
@@ -182,53 +183,110 @@ const filterButtonClass =
   <!-- Script de Filtrado -->
   <script>
     document.addEventListener("DOMContentLoaded", () => {
-      const filterBtns = document.querySelectorAll(".filter-btn");
+      const filterSection = document.querySelector<HTMLElement>("#filter-section");
+      const filterBtns = document.querySelectorAll<HTMLButtonElement>(".filter-btn");
+      const productGrid = document.querySelector<HTMLElement>("#product-grid");
       const productItems = document.querySelectorAll<HTMLElement>(
         "#product-grid > [data-category]",
       );
       const productCount = document.querySelector("#product-count span");
       const productCountLabel = document.querySelector("#product-count-label");
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-      const applyFilter = (filter: string | null) => {
-        const targetBtn = Array.from(filterBtns).find(
-          (b) => b.getAttribute("data-filter") === filter,
-        );
-        const activeFilter = targetBtn ? filter : "*";
+      let currentFilter = "*";
+      let activeTransition: ViewTransition | null = null;
 
+      const clearTransitionNames = () => {
+        productGrid?.removeAttribute("data-catalog-transitioning");
+        filterSection?.style.removeProperty("view-transition-name");
+        productItems.forEach((item) => {
+          item.style.removeProperty("view-transition-name");
+        });
+      };
+
+      const updateDom = (activeFilter: string): HTMLElement[] => {
         filterBtns.forEach((b) => {
           const isSelected = b.getAttribute("data-filter") === activeFilter;
           b.classList.toggle("active", isSelected);
           b.setAttribute("aria-pressed", String(isSelected));
         });
 
-        let visibleCount = 0;
+        const visibleItems: HTMLElement[] = [];
         productItems.forEach((item) => {
           const category = item.getAttribute("data-category");
-          if (activeFilter === "*" || category === activeFilter) {
-            item.classList.remove("hidden");
-            visibleCount++;
-          } else {
-            item.classList.add("hidden");
-          }
+          const shouldShow = activeFilter === "*" || category === activeFilter;
+          item.classList.toggle("hidden", !shouldShow);
+          if (shouldShow) visibleItems.push(item);
         });
 
         if (productCount) {
-          productCount.textContent = visibleCount.toString();
+          productCount.textContent = visibleItems.length.toString();
         }
         if (productCountLabel) {
-          productCountLabel.textContent = visibleCount === 1 ? "producto" : "productos";
+          productCountLabel.textContent = visibleItems.length === 1 ? "producto" : "productos";
         }
+        return visibleItems;
       };
+
+      const applyFilter = (filter: string | null, animate = true) => {
+        const targetBtn = Array.from(filterBtns).find(
+          (b) => b.getAttribute("data-filter") === filter,
+        );
+        const activeFilter = targetBtn ? (filter ?? "*") : "*";
+
+        if (animate && activeFilter === currentFilter) return;
+        currentFilter = activeFilter;
+
+        if (!animate || reducedMotion.matches) {
+          updateDom(activeFilter);
+          return;
+        }
+
+        if (typeof document.startViewTransition === "function") {
+          productGrid?.setAttribute("data-catalog-transitioning", "");
+          filterSection?.style.setProperty("view-transition-name", "catalog-filter-bar");
+          productItems.forEach((item, index) => {
+            item.style.setProperty("view-transition-name", `catalog-card-${index}`);
+          });
+
+          const transition = document.startViewTransition(() => {
+            updateDom(activeFilter);
+          });
+          activeTransition = transition;
+          transition.finished
+            .catch(() => {})
+            .finally(() => {
+              if (activeTransition === transition) {
+                clearTransitionNames();
+                activeTransition = null;
+              }
+            });
+          return;
+        }
+
+        const visibleItems = updateDom(activeFilter);
+        visibleItems.forEach((item) => {
+          item.classList.remove("catalog-card-enter");
+          void item.offsetWidth;
+          item.classList.add("catalog-card-enter");
+        });
+      };
+
+      productGrid?.addEventListener("animationend", (event) => {
+        if (event.target instanceof HTMLElement) {
+          event.target.classList.remove("catalog-card-enter");
+        }
+      });
 
       filterBtns.forEach((btn) => {
         btn.addEventListener("click", () => {
-          applyFilter(btn.getAttribute("data-filter"));
+          applyFilter(btn.getAttribute("data-filter"), true);
         });
       });
 
       const initialCategory = new URLSearchParams(window.location.search).get("categoria");
       if (initialCategory) {
-        applyFilter(initialCategory);
+        applyFilter(initialCategory, false);
       }
     });
   </script>
