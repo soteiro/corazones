@@ -108,8 +108,7 @@ const whatsappUrl = getWhatsappUrl(config);
     <div
       class="border-t border-white/10 pt-8 text-center text-xs text-crudo flex flex-col md:flex-row justify-between items-center gap-4">
       <p>
-        &copy; {new Date().getFullYear()}
-        {nombreSitio}. Todos los derechos reservados.
+        &copy; {`${new Date().getFullYear()} ${nombreSitio}`}. Todos los derechos reservados.
       </p>
       <p class="mt-2 md:mt-0">Hecho con cariño en {ubicacion}.</p>
     </div>
