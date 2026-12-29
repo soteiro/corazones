@@ -280,6 +280,8 @@ export default {
     const home = await (await fetch(base)).text();
     assert.ok(home.includes('Sueños Abrigados'));
     assert.ok(home.includes(`&copy; ${new Date().getFullYear()} Sueños Abrigados. Todos los derechos reservados.`));
+    assert.ok(!home.includes('#historia'));
+    assert.ok(!home.includes('id="historia"'));
     assert.ok(home.includes('Tejidos artesanales en Coyhaique'));
     assert.ok(home.includes('"addressLocality":"Coyhaique","addressCountry":"CL"'));
     const catalog = await (await fetch(base + '/catalogo?vista=prueba')).text();
