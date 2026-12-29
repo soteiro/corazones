@@ -19,7 +19,6 @@
   },
   "dependencies": {
     "@astrojs/cloudflare": "^15.0.0",
-    "@noble/hashes": "^2.4.0",
     "@tailwindcss/vite": "^4.3.5",
     "astro": "^7.5.3",
     "jose": "^6.2.17",

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SignJWT, decodeJwt } from 'jose';
-import { hashPassword } from '../src/lib/server/password.ts';
+import { hashPassword, verifyPassword } from '../src/lib/server/password.ts';
 
 const cwd = dirname(dirname(fileURLToPath(import.meta.url)));
 const directory = await mkdtemp(join(tmpdir(), 'corazones-admin-test-'));
@@ -107,6 +107,11 @@ export default {
     assert.equal(response.status, 401);
   });
   await check('login, JWT y cookies HttpOnly/SameSite', async () => {
+    // Vector generado previamente con @noble/hashes/scrypt para garantizar compatibilidad de hashes existentes.
+    const legacyHash = 'scrypt$16384$8$5$0123456789abcdef0123456789abcdef$18c94b33e06857b4ef38fdaf52a013c4944fc31e722a504a737b13c7ab71bc7f';
+    assert.equal(await verifyPassword('Una clave de prueba con ñ y á 123!', legacyHash), true);
+    assert.equal(await verifyPassword('Una clave distinta que no coincide', legacyHash), false);
+    assert.equal(await verifyPassword('Una clave de prueba con ñ y á 123!', legacyHash + '$extra'), false);
     const response = await admin.request('/api/auth/login', { method: 'POST', data: { email: 'ADMIN@example.test', password } });
     assert.equal(response.status, 200, await response.text());
     const cookies = response.headers.getSetCookie(); assert.equal(cookies.length, 2);
