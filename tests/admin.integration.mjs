@@ -280,6 +280,8 @@ export default {
     const home = await (await fetch(base)).text();
     assert.ok(home.includes('Sueños Abrigados'));
     assert.ok(home.includes(`&copy; ${new Date().getFullYear()} Sueños Abrigados. Todos los derechos reservados.`));
+    assert.ok(home.includes('/images/hero-tejidos.webp'));
+    assert.equal((await fetch(base + '/images/hero-tejidos.webp')).status, 200);
     assert.ok(!home.includes('#historia'));
     assert.ok(!home.includes('id="historia"'));
     assert.ok(home.includes('Tejidos artesanales en Coyhaique'));
