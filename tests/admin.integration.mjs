@@ -284,6 +284,8 @@ export default {
     assert.ok(home.includes('"addressLocality":"Coyhaique","addressCountry":"CL"'));
     const catalog = await (await fetch(base + '/catalogo?vista=prueba')).text();
     assert.ok(catalog.includes(`rel="canonical" href="${base}/catalogo"`));
+    assert.ok(catalog.includes('aria-pressed="true"'));
+    assert.ok(catalog.includes('aria-pressed:hover:text-white'));
     const sitemap = await (await fetch(base + '/sitemap.xml')).text();
     assert.ok(sitemap.includes(`<loc>${base}/catalogo</loc>`));
     assert.ok(!sitemap.includes('/admin'));

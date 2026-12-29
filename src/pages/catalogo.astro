@@ -25,6 +25,9 @@ const getBadge = (producto: Producto) => {
     return { text: "Destacado", color: "turquesa" as const };
   return null;
 };
+
+const filterButtonClass =
+  "filter-btn cursor-pointer px-5 py-2 rounded-full font-serif text-sm transition duration-300 border border-gris/30 text-gris hover:border-turquesa hover:text-turquesa focus-visible:outline-marron aria-pressed:border-marron aria-pressed:bg-marron aria-pressed:text-white aria-pressed:hover:border-[#754A23] aria-pressed:hover:bg-[#754A23] aria-pressed:hover:text-white";
 ---
 
 <Layout
@@ -74,15 +77,19 @@ const getBadge = (producto: Producto) => {
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div class="flex flex-wrap justify-center gap-3" id="filter-bar">
         <button
+          type="button"
           data-filter="*"
-          class="filter-btn active px-5 py-2 rounded-full font-serif text-sm transition duration-300 border border-marron bg-marron text-white">
+          aria-pressed="true"
+          class:list={[filterButtonClass, "active"]}>
           Todos
         </button>
         {
           categorias.map((cat) => (
             <button
+              type="button"
               data-filter={cat.slug}
-              class="filter-btn px-5 py-2 rounded-full font-serif text-sm transition duration-300 border border-gris/30 text-gris hover:border-turquesa hover:text-turquesa">
+              aria-pressed="false"
+              class={filterButtonClass}>
               {cat.titulo}
             </button>
           ))
@@ -191,11 +198,7 @@ const getBadge = (producto: Producto) => {
         filterBtns.forEach((b) => {
           const isSelected = b.getAttribute("data-filter") === activeFilter;
           b.classList.toggle("active", isSelected);
-          b.classList.toggle("bg-marron", isSelected);
-          b.classList.toggle("text-white", isSelected);
-          b.classList.toggle("border-marron", isSelected);
-          b.classList.toggle("border-gris/30", !isSelected);
-          b.classList.toggle("text-gris", !isSelected);
+          b.setAttribute("aria-pressed", String(isSelected));
         });
 
         let visibleCount = 0;
